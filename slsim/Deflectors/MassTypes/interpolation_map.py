@@ -3,18 +3,19 @@ from lenstronomy.Util import constants as const
 
 
 class InterpolationMap(MassBase):
-    """Class of a lens model consisting of pre-computed potential and deflection maps."""
+    """Class of a lens model consisting of pre-computed potential and
+    deflection maps."""
 
     def __init__(
-            self,
-            light,
-            potential_map,
-            alpha_x_map,
-            alpha_y_map,
-            grid_interp_x,
-            grid_interp_y,
-            vel_disp=None
-        ):
+        self,
+        light,
+        potential_map,
+        alpha_x_map,
+        alpha_y_map,
+        grid_interp_x,
+        grid_interp_y,
+        vel_disp=None,
+    ):
         """
 
         :param light: light model (used for position of deflector and stellar mass density profile)
@@ -49,7 +50,6 @@ class InterpolationMap(MassBase):
         self.grid_interp_x_mpc = grid_interp_x
         self.grid_interp_y_mpc = grid_interp_y
 
-
     def velocity_dispersion(self, cosmo=None):
         """Velocity dispersion of deflector. Simplified assumptions on
         anisotropy and averaged over the half-light radius.
@@ -71,14 +71,14 @@ class InterpolationMap(MassBase):
         """
         lens_mass_model_list = ["INTERPOL"]
 
-        mpc2arcsec = lens_cosmo.dd * const.arcsec # Mpc / arcsec
+        mpc2arcsec = lens_cosmo.dd * const.arcsec  # Mpc / arcsec
         grid_interp_x = self.grid_interp_x_mpc / mpc2arcsec  # arcseconds
         grid_interp_y = self.grid_interp_y_mpc / mpc2arcsec  # arcseconds
 
-        f_ = self.f / lens_cosmo.sigma_crit / mpc2arcsec**2 # arcseconds^2
+        f_ = self.f / lens_cosmo.sigma_crit / mpc2arcsec**2  # arcseconds^2
 
-        f_x = self.f_x / lens_cosmo.sigma_crit / mpc2arcsec # arcseconds
-        f_y = self.f_y / lens_cosmo.sigma_crit / mpc2arcsec # arcseconds
+        f_x = self.f_x / lens_cosmo.sigma_crit / mpc2arcsec  # arcseconds
+        f_y = self.f_y / lens_cosmo.sigma_crit / mpc2arcsec  # arcseconds
 
         kwargs_lens = {
             "grid_interp_x": grid_interp_x,
