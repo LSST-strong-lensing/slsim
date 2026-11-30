@@ -21,23 +21,23 @@ class InterpolationMap(MassBase):
         :param light: light model (used for position of deflector and stellar mass density profile)
         :type light: ~slsim.Sources.source.Source() class instance of ParticleMap model
         :param potential_map: A map of pre-computed lensing potentials on a grid, in units of Msun.
-            These values are converted to lenstronomy convention (in units of arcseconds^2) using the supplied
-            cosmology by dividing by the critical surface density and converting Mpc^2 to arcseconds^2.
+            These values are converted to lenstronomy convention using the supplied cosmology
+            by dividing by the critical surface density and converting Mpc^2 to arcseconds^2.
         :type potential_map: 2d array of floats
         :param alpha_x_map: A map of pre-computed x-deflections on a grid, in units of Msun/Mpc.
-            These values are converted to lenstronomy convention (in units of arcseconds) using the supplied
-            cosmology by dividing by the critical surface density and converting Mpc to arcseconds.
+            These values are converted to lenstronomy convention using the supplied cosmology
+            by dividing by the critical surface density and converting Mpc to arcseconds.
         :type alpha_x_map: 2d array of floats
         :param alpha_y_map: A map of pre-computed y-deflections on a grid, in units of Msun/Mpc.
-            These values are converted to lenstronomy convention (in units of arcseconds) using the supplied
-            cosmology by dividing by the critical surface density and converting Mpc to arcseconds.
+            These values are converted to lenstronomy convention using the supplied cosmology
+            by dividing by the critical surface density and converting Mpc to arcseconds.
         :type alpha_y_map: 2d array of floats
         :param grid_interp_x: A grid of x-coordinates in units of Mpc, corresponding to the x-coordinate
-            of each pixel in the potential/deflection maps. This will be converted to units of arcseconds
+            of each pixel in the potential/deflection maps. This is converted to units of arcseconds
             using the supplied cosmology.
         :type grid_interp_x: 2d array of floats
         :param grid_interp_y: A grid of y-coordinates in units of Mpc, corresponding to the y-coordinate
-            of each pixel in the potential/deflection maps. This will be converted to units of arcseconds
+            of each pixel in the potential/deflection maps. This is converted to units of arcseconds
             using the supplied cosmology.
         :type grid_interp_y: 2d array of floats
         :param vel_disp: velocity dispersion [km/s], optional as pre-computed value.
