@@ -36,6 +36,10 @@ class Mass(object):
             from slsim.Deflectors.MassTypes.pjaffe import PJAFFE
 
             self._mass = PJAFFE(light=light, **mass_dict)
+        elif mass_type in ["INTERPOLATED"]:
+            from slsim.Deflectors.MassTypes.interpolation_map import InterpolationMap
+
+            self._mass = InterpolationMap(light=light, **mass_dict)
         else:
             raise ValueError(
                 "Deflector type %s not supported. Chose among %s."
