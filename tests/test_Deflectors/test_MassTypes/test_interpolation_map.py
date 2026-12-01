@@ -36,7 +36,7 @@ class TestInterpolationMap(object):
         }
 
         self.mass = InterpolationMap(**self.deflector_dict)
-        self.mass2 = Mass(light, "INTERPOLATED", **self.deflector_dict)._mass
+        self.mass2 = Mass(mass_type="INTERPOLATED", **self.deflector_dict)._mass
 
     def test_redshift(self):
         assert self.mass._light.redshift == self.mass2._light.redshift
