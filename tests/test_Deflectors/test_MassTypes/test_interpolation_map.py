@@ -1,4 +1,3 @@
-from copy import deepcopy
 import pytest
 import numpy as np
 import numpy.testing as npt
@@ -109,7 +108,7 @@ class TestInterpolationMap(object):
         _ = self.mass.mass_model_lenstronomy(
             lens_cosmo=lens_cosmo,
         )
-        assert not (kwargs_lens1 is self.mass._cached_kwargs_lens)
+        assert kwargs_lens1 is not self.mass._cached_kwargs_lens
 
     def test_mass_properties(self):
         with pytest.raises(NotImplementedError):
