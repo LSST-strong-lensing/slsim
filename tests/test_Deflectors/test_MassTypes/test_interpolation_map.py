@@ -24,10 +24,10 @@ class TestInterpolationMap(object):
         # create mock convergence map
         sis = SIS()
         self.kwargs_sis = {"theta_E": 1.0, "center_x": 0, "center_y": 0}
-        num_pix = 500
+        num_pix = 1000
 
-        x = np.linspace(-5, 5, num_pix)
-        y = np.linspace(-5, 5, num_pix)
+        x = np.linspace(-2, 2, num_pix)
+        y = np.linspace(-2, 2, num_pix)
         x_grid = np.tile(x, num_pix) # arcseconds
         y_grid = np.repeat(y, num_pix) # arcseconds
         grid_spacing = x[1] - x[0]
@@ -143,15 +143,15 @@ class TestInterpolationMap(object):
             cosmo=FlatLambdaCDM(H0=70, Om0=0.3),
             z_source=2.0,
         )
-        x = np.tile(np.linspace(-4.5, 4.5, 30), 30)
-        y = np.repeat(np.linspace(-4.5, 4.5, 30), 30)
+        x = np.tile(np.linspace(-1.5, 1.5, 30), 30)
+        y = np.repeat(np.linspace(-1.5, 1.5, 30), 30)
 
         f_x_interp, f_y_interp = lens_model.alpha(x, y, [kwargs_lens_mass])
         f_x, f_y = sis.derivatives(x, y, **self.kwargs_sis)
 
-        # roughly 10% difference due to divergences in the deflection kernel
-        npt.assert_allclose(f_x, f_x_interp, atol=1e-1, rtol=1e-1)
-        npt.assert_allclose(f_y, f_y_interp, atol=1e-1, rtol=1e-1)
+        # roughly 6% difference (possibly due to divergences in the deflection kernel?)
+        npt.assert_allclose(f_x, f_x_interp, atol=5e-2, rtol=5e-2)
+        npt.assert_allclose(f_y, f_y_interp, atol=5e-2, rtol=5e-2)
 
 
     def test_mass_properties(self):
