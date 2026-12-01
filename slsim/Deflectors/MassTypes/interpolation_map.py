@@ -32,23 +32,23 @@ class InterpolationMap(MassBase):
             These values are converted to lenstronomy convention using the supplied cosmology
             by dividing by the critical surface density and converting Mpc to arcseconds.
         :type alpha_y_map: 2d array of floats
-        :param grid_interp_x: A grid of x-coordinates in units of Mpc, corresponding to the x-coordinate
-            of each pixel in the potential/deflection maps. This is converted to units of arcseconds
+        :param grid_interp_x: Array of x-coordinates in units of Mpc, corresponding to the x-axis
+            of the grid used in the potential/deflection maps. This is converted to units of arcseconds
             using the supplied cosmology.
-        :type grid_interp_x: 2d array of floats
-        :param grid_interp_y: A grid of y-coordinates in units of Mpc, corresponding to the y-coordinate
-            of each pixel in the potential/deflection maps. This is converted to units of arcseconds
+        :type grid_interp_x: 1d array of floats
+        :param grid_interp_y: Array of y-coordinates in units of Mpc, corresponding to the y-axis
+            of the grid used in the potential/deflection maps. This is converted to units of arcseconds
             using the supplied cosmology.
-        :type grid_interp_y: 2d array of floats
+        :type grid_interp_y: 1d array of floats
         :param vel_disp: velocity dispersion [km/s], optional as pre-computed value.
             ATTENTION: consistency is not checked with mass profile.
         """
         super().__init__(light=light, vel_disp=vel_disp)
-        self.f = potential_map
-        self.f_x = alpha_x_map
-        self.f_y = alpha_y_map
-        self.grid_interp_x_mpc = grid_interp_x
-        self.grid_interp_y_mpc = grid_interp_y
+        self._f = potential_map
+        self._f_x = alpha_x_map
+        self._f_y = alpha_y_map
+        self._grid_interp_x_mpc = grid_interp_x
+        self._grid_interp_y_mpc = grid_interp_y
 
         self._cached_lens_cosmo = None
         self._cached_kwargs_lens = None
@@ -76,13 +76,13 @@ class InterpolationMap(MassBase):
 
         if self._cached_lens_cosmo != lens_cosmo or self._cached_kwargs_lens is None:
             mpc2arcsec = 1 / (lens_cosmo.dd * const.arcsec)  # arcsec / Mpc
-            grid_interp_x = self.grid_interp_x_mpc * mpc2arcsec  # arcseconds
-            grid_interp_y = self.grid_interp_y_mpc * mpc2arcsec  # arcseconds
+            grid_interp_x = self._grid_interp_x_mpc * mpc2arcsec  # arcseconds
+            grid_interp_y = self._grid_interp_y_mpc * mpc2arcsec  # arcseconds
 
-            f_ = self.f / lens_cosmo.sigma_crit * mpc2arcsec**2  # arcseconds^2
+            f_ = self._f / lens_cosmo.sigma_crit * mpc2arcsec**2  # arcseconds^2
 
-            f_x = self.f_x / lens_cosmo.sigma_crit * mpc2arcsec  # arcseconds
-            f_y = self.f_y / lens_cosmo.sigma_crit * mpc2arcsec  # arcseconds
+            f_x = self._f_x / lens_cosmo.sigma_crit * mpc2arcsec  # arcseconds
+            f_y = self._f_y / lens_cosmo.sigma_crit * mpc2arcsec  # arcseconds
 
             kwargs_lens = {
                 "grid_interp_x": grid_interp_x,
