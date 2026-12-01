@@ -3,6 +3,7 @@ import numpy as np
 import numpy.testing as npt
 
 from slsim.Deflectors.MassTypes.interpolation_map import InterpolationMap
+from slsim.Deflectors.mass import Mass
 from astropy.cosmology import FlatLambdaCDM
 from lenstronomy.Cosmo.lens_cosmo import LensCosmo
 from lenstronomy.LensModel.convergence_integrals import potential_from_kappa_grid, deflection_from_kappa_grid
@@ -10,12 +11,7 @@ from lenstronomy.Util import constants as const
 from slsim.Sources.source import Source
 
 
-class TestEPL(object):
-    """
-    required quantities in dictionary:
-    - 'velocity_dispersion'
-    - 'z': redshift of deflector
-    """
+class TestInterpolationMap(object):
 
     def setup_method(self):
         light = Source(z=0.5)
@@ -37,14 +33,18 @@ class TestEPL(object):
         }
 
         self.mass = InterpolationMap(**self.deflector_dict)
+        self.mass2 = Mass(light, "INTERPOLATED", **self.deflector_dict)._mass
 
     def test_redshift(self):
+        assert self.mass._light.redshift == self.mass2._light.redshift
         z = self.mass._light.redshift
         assert self.deflector_dict["light"].redshift == z
 
     def test_velocity_dispersion(self):
         vel_disp = self.mass.velocity_dispersion()
+        vel_disp2 = self.mass2.velocity_dispersion()
         assert vel_disp == self.deflector_dict["vel_disp"]
+        assert vel_disp == vel_disp2
 
     def test_mass_model_lenstronomy(self):
 
@@ -53,24 +53,25 @@ class TestEPL(object):
             cosmo=cosmo, z_lens=self.mass._light.redshift, z_source=2.0
         )
         mpc2arcsec = 1 / (lens_cosmo.dd * const.arcsec)
-        lens_mass_model_list, kwargs_lens_mass = self.mass.mass_model_lenstronomy(
-            lens_cosmo=lens_cosmo,
-            spherical=False,
-        )
-        assert len(lens_mass_model_list) == 1
-        assert lens_mass_model_list[0] == "INTERPOL"
+        for mass in [self.mass, self.mass2]:
+            lens_mass_model_list, kwargs_lens_mass = mass.mass_model_lenstronomy(
+                lens_cosmo=lens_cosmo,
+                spherical=False,
+            )
+            assert len(lens_mass_model_list) == 1
+            assert lens_mass_model_list[0] == "INTERPOL"
 
-        f_ = kwargs_lens_mass["f_"]
-        f_x = kwargs_lens_mass["f_x"]
-        f_y = kwargs_lens_mass["f_y"]
-        grid_interp_x = kwargs_lens_mass["grid_interp_x"]
-        grid_interp_y = kwargs_lens_mass["grid_interp_y"]
+            f_ = kwargs_lens_mass["f_"]
+            f_x = kwargs_lens_mass["f_x"]
+            f_y = kwargs_lens_mass["f_y"]
+            grid_interp_x = kwargs_lens_mass["grid_interp_x"]
+            grid_interp_y = kwargs_lens_mass["grid_interp_y"]
 
-        npt.assert_allclose(self.deflector_dict["potential_map"] / lens_cosmo.sigma_crit * mpc2arcsec**2, f_)
-        npt.assert_allclose(self.deflector_dict["alpha_x_map"] / lens_cosmo.sigma_crit * mpc2arcsec, f_x)
-        npt.assert_allclose(self.deflector_dict["alpha_y_map"] / lens_cosmo.sigma_crit * mpc2arcsec, f_y)
-        npt.assert_allclose(self.deflector_dict["grid_interp_x"] * mpc2arcsec, grid_interp_x)
-        npt.assert_allclose(self.deflector_dict["grid_interp_y"] * mpc2arcsec, grid_interp_y)
+            npt.assert_allclose(self.deflector_dict["potential_map"] / lens_cosmo.sigma_crit * mpc2arcsec**2, f_)
+            npt.assert_allclose(self.deflector_dict["alpha_x_map"] / lens_cosmo.sigma_crit * mpc2arcsec, f_x)
+            npt.assert_allclose(self.deflector_dict["alpha_y_map"] / lens_cosmo.sigma_crit * mpc2arcsec, f_y)
+            npt.assert_allclose(self.deflector_dict["grid_interp_x"] * mpc2arcsec, grid_interp_x)
+            npt.assert_allclose(self.deflector_dict["grid_interp_y"] * mpc2arcsec, grid_interp_y)
 
 
     def test_mass_properties(self):
