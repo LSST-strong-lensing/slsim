@@ -6,7 +6,10 @@ from slsim.Deflectors.MassTypes.interpolation_map import InterpolationMap
 from slsim.Deflectors.mass import Mass
 from astropy.cosmology import FlatLambdaCDM
 from lenstronomy.Cosmo.lens_cosmo import LensCosmo
-from lenstronomy.LensModel.convergence_integrals import potential_from_kappa_grid, deflection_from_kappa_grid
+from lenstronomy.LensModel.convergence_integrals import (
+    potential_from_kappa_grid,
+    deflection_from_kappa_grid,
+)
 from lenstronomy.Util import constants as const
 from slsim.Sources.source import Source
 
