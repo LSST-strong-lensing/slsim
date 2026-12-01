@@ -1,4 +1,11 @@
-_SUPPORTED_DEFLECTORS = ["EPL", "INTERPOLATED", "NFW_HERNQUIST", "NFW", "HERNQUIST", "PJAFFE"]
+_SUPPORTED_DEFLECTORS = [
+    "EPL",
+    "INTERPOLATED",
+    "NFW_HERNQUIST",
+    "NFW",
+    "HERNQUIST",
+    "PJAFFE",
+]
 
 
 class Mass(object):

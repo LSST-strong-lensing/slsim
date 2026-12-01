@@ -70,12 +70,26 @@ class TestInterpolationMap(object):
             grid_interp_x = kwargs_lens_mass["grid_interp_x"]
             grid_interp_y = kwargs_lens_mass["grid_interp_y"]
 
-            npt.assert_allclose(self.deflector_dict["potential_map"] / lens_cosmo.sigma_crit * mpc2arcsec**2, f_)
-            npt.assert_allclose(self.deflector_dict["alpha_x_map"] / lens_cosmo.sigma_crit * mpc2arcsec, f_x)
-            npt.assert_allclose(self.deflector_dict["alpha_y_map"] / lens_cosmo.sigma_crit * mpc2arcsec, f_y)
-            npt.assert_allclose(self.deflector_dict["grid_interp_x"] * mpc2arcsec, grid_interp_x)
-            npt.assert_allclose(self.deflector_dict["grid_interp_y"] * mpc2arcsec, grid_interp_y)
-
+            npt.assert_allclose(
+                self.deflector_dict["potential_map"]
+                / lens_cosmo.sigma_crit
+                * mpc2arcsec**2,
+                f_,
+            )
+            npt.assert_allclose(
+                self.deflector_dict["alpha_x_map"] / lens_cosmo.sigma_crit * mpc2arcsec,
+                f_x,
+            )
+            npt.assert_allclose(
+                self.deflector_dict["alpha_y_map"] / lens_cosmo.sigma_crit * mpc2arcsec,
+                f_y,
+            )
+            npt.assert_allclose(
+                self.deflector_dict["grid_interp_x"] * mpc2arcsec, grid_interp_x
+            )
+            npt.assert_allclose(
+                self.deflector_dict["grid_interp_y"] * mpc2arcsec, grid_interp_y
+            )
 
     def test_mass_properties(self):
         with pytest.assert_raises(NotImplementedError):
