@@ -1,3 +1,4 @@
+from copy import deepcopy
 import pytest
 import numpy as np
 import numpy.testing as npt
@@ -91,12 +92,31 @@ class TestInterpolationMap(object):
                 self.deflector_dict["grid_interp_y"] * mpc2arcsec, grid_interp_y
             )
 
+        # check cached kwargs lens if the same lens cosmo is used
+        _, kwargs_lens1 = self.mass.mass_model_lenstronomy(
+            lens_cosmo=lens_cosmo,
+        )
+        _ = self.mass.mass_model_lenstronomy(
+            lens_cosmo=lens_cosmo,
+        )
+
+        assert kwargs_lens1 is self.mass._cached_kwargs_lens
+
+        # using a different lens cosmo should trigger a re-computation
+        lens_cosmo = LensCosmo(
+            cosmo=cosmo, z_lens=self.mass._light.redshift, z_source=2.0
+        )
+        _ = self.mass.mass_model_lenstronomy(
+            lens_cosmo=lens_cosmo,
+        )
+        assert not (kwargs_lens1 is self.mass._cached_kwargs_lens)
+
     def test_mass_properties(self):
-        with pytest.assert_raises(NotImplementedError):
+        with pytest.raises(NotImplementedError):
             self.mass.mass_properties
 
     def test_ellipticity(self):
-        with pytest.assert_raises(NotImplementedError):
+        with pytest.raises(NotImplementedError):
             self.mass.ellipticity
 
 
