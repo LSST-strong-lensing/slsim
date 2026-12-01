@@ -10,7 +10,9 @@ from lenstronomy.LensModel.convergence_integrals import (
     potential_from_kappa_grid,
     deflection_from_kappa_grid,
 )
-from lenstronomy.Util import constants as const
+from lenstronomy.LensModel.lens_model import LensModel
+from lenstronomy.LensModel.Profiles.sis import SIS
+from lenstronomy.Util import constants as const, util
 from slsim.Sources.source import Source
 
 
@@ -19,11 +21,33 @@ class TestInterpolationMap(object):
     def setup_method(self):
         light = Source(z=0.5)
 
-        mass_map = np.random.uniform(low=0.0, high=5.0, size=(20, 20))
-        potential_map = potential_from_kappa_grid(mass_map, 1)
-        alpha_x_map, alpha_y_map = deflection_from_kappa_grid(mass_map, 1)
-        grid_interp_x = np.tile(np.linspace(-10, 10, 20), 20).reshape((20, 20))
-        grid_interp_y = np.repeat(np.linspace(-10, 10, 20), 20).reshape((20, 20))
+        # create mock convergence map
+        sis = SIS()
+        self.kwargs_sis = {"theta_E": 1.0, "center_x": 0, "center_y": 0}
+        num_pix = 500
+
+        x = np.linspace(-5, 5, num_pix)
+        y = np.linspace(-5, 5, num_pix)
+        x_grid = np.tile(x, num_pix) # arcseconds
+        y_grid = np.repeat(y, num_pix) # arcseconds
+        grid_spacing = x[1] - x[0]
+        f_xx, _, _, f_yy = sis.hessian(x_grid, y_grid, **self.kwargs_sis)
+        kappa_map = util.array2image((f_xx + f_yy) / 2.0)
+
+        # define cosmology
+        cosmo = FlatLambdaCDM(H0=70, Om0=0.3)
+        self.lens_cosmo = LensCosmo(
+            cosmo=cosmo, z_lens=light.redshift, z_source=2.0
+        )
+        self.mpc2arcsec = 1 / (self.lens_cosmo.dd * const.arcsec) # arcseconds / Mpc
+
+        # convert to physical units
+        grid_spacing_mpc = grid_spacing / self.mpc2arcsec
+        density_map = kappa_map * self.lens_cosmo.sigma_crit # Msun / Mpc^2
+        potential_map = potential_from_kappa_grid(density_map, grid_spacing_mpc) # Msun
+        alpha_x_map, alpha_y_map = deflection_from_kappa_grid(density_map, grid_spacing_mpc) # Msun / Mpc
+        grid_interp_x = x / self.mpc2arcsec # Mpc
+        grid_interp_y = y / self.mpc2arcsec # Mpc
 
         self.deflector_dict = {
             "vel_disp": 200,
@@ -51,14 +75,9 @@ class TestInterpolationMap(object):
 
     def test_mass_model_lenstronomy(self):
 
-        cosmo = FlatLambdaCDM(H0=70, Om0=0.3)
-        lens_cosmo = LensCosmo(
-            cosmo=cosmo, z_lens=self.mass._light.redshift, z_source=2.0
-        )
-        mpc2arcsec = 1 / (lens_cosmo.dd * const.arcsec)
         for mass in [self.mass, self.mass2]:
             lens_mass_model_list, kwargs_lens_mass = mass.mass_model_lenstronomy(
-                lens_cosmo=lens_cosmo,
+                lens_cosmo=self.lens_cosmo,
                 spherical=False,
             )
             assert len(lens_mass_model_list) == 1
@@ -72,43 +91,68 @@ class TestInterpolationMap(object):
 
             npt.assert_allclose(
                 self.deflector_dict["potential_map"]
-                / lens_cosmo.sigma_crit
-                * mpc2arcsec**2,
+                / self.lens_cosmo.sigma_crit
+                * self.mpc2arcsec**2,
                 f_,
             )
             npt.assert_allclose(
-                self.deflector_dict["alpha_x_map"] / lens_cosmo.sigma_crit * mpc2arcsec,
+                self.deflector_dict["alpha_x_map"] / self.lens_cosmo.sigma_crit * self.mpc2arcsec,
                 f_x,
             )
             npt.assert_allclose(
-                self.deflector_dict["alpha_y_map"] / lens_cosmo.sigma_crit * mpc2arcsec,
+                self.deflector_dict["alpha_y_map"] / self.lens_cosmo.sigma_crit * self.mpc2arcsec,
                 f_y,
             )
             npt.assert_allclose(
-                self.deflector_dict["grid_interp_x"] * mpc2arcsec, grid_interp_x
+                self.deflector_dict["grid_interp_x"] * self.mpc2arcsec, grid_interp_x
             )
             npt.assert_allclose(
-                self.deflector_dict["grid_interp_y"] * mpc2arcsec, grid_interp_y
+                self.deflector_dict["grid_interp_y"] * self.mpc2arcsec, grid_interp_y
             )
 
         # check cached kwargs lens if the same lens cosmo is used
         _, kwargs_lens1 = self.mass.mass_model_lenstronomy(
-            lens_cosmo=lens_cosmo,
+            lens_cosmo=self.lens_cosmo,
         )
         _ = self.mass.mass_model_lenstronomy(
-            lens_cosmo=lens_cosmo,
+            lens_cosmo=self.lens_cosmo,
         )
 
         assert kwargs_lens1 is self.mass._cached_kwargs_lens
 
         # using a different lens cosmo should trigger a re-computation
         lens_cosmo = LensCosmo(
-            cosmo=cosmo, z_lens=self.mass._light.redshift, z_source=2.0
+            cosmo=FlatLambdaCDM(H0=70, Om0=0.3), z_lens=self.mass._light.redshift, z_source=2.0
         )
         _ = self.mass.mass_model_lenstronomy(
             lens_cosmo=lens_cosmo,
         )
         assert kwargs_lens1 is not self.mass._cached_kwargs_lens
+
+    def test_consistency(self):
+        lens_mass_model_list, kwargs_lens_mass = self.mass.mass_model_lenstronomy(
+            lens_cosmo=self.lens_cosmo,
+            spherical=False,
+        )
+        sis = SIS()
+        lens_model = LensModel(
+            lens_model_list=lens_mass_model_list,
+            lens_redshift_list=[self.mass._light.redshift],
+            multi_plane=False,
+            z_source_convention=2.0,
+            cosmo=FlatLambdaCDM(H0=70, Om0=0.3),
+            z_source=2.0,
+        )
+        x = np.tile(np.linspace(-4.5, 4.5, 30), 30)
+        y = np.repeat(np.linspace(-4.5, 4.5, 30), 30)
+
+        f_x_interp, f_y_interp = lens_model.alpha(x, y, [kwargs_lens_mass])
+        f_x, f_y = sis.derivatives(x, y, **self.kwargs_sis)
+
+        # roughly 10% difference due to divergences in the deflection kernel
+        npt.assert_allclose(f_x, f_x_interp, atol=1e-1, rtol=1e-1)
+        npt.assert_allclose(f_y, f_y_interp, atol=1e-1, rtol=1e-1)
+
 
     def test_mass_properties(self):
         with pytest.raises(NotImplementedError):
