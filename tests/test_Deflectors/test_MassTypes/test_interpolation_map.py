@@ -28,26 +28,26 @@ class TestInterpolationMap(object):
 
         x = np.linspace(-5, 5, num_pix)
         y = np.linspace(-5, 5, num_pix)
-        x_grid = np.tile(x, num_pix) # arcseconds
-        y_grid = np.repeat(y, num_pix) # arcseconds
+        x_grid = np.tile(x, num_pix)  # arcseconds
+        y_grid = np.repeat(y, num_pix)  # arcseconds
         grid_spacing = x[1] - x[0]
         f_xx, _, _, f_yy = sis.hessian(x_grid, y_grid, **self.kwargs_sis)
         kappa_map = util.array2image((f_xx + f_yy) / 2.0)
 
         # define cosmology
         cosmo = FlatLambdaCDM(H0=70, Om0=0.3)
-        self.lens_cosmo = LensCosmo(
-            cosmo=cosmo, z_lens=light.redshift, z_source=2.0
-        )
-        self.mpc2arcsec = 1 / (self.lens_cosmo.dd * const.arcsec) # arcseconds / Mpc
+        self.lens_cosmo = LensCosmo(cosmo=cosmo, z_lens=light.redshift, z_source=2.0)
+        self.mpc2arcsec = 1 / (self.lens_cosmo.dd * const.arcsec)  # arcseconds / Mpc
 
         # convert to physical units
         grid_spacing_mpc = grid_spacing / self.mpc2arcsec
-        density_map = kappa_map * self.lens_cosmo.sigma_crit # Msun / Mpc^2
-        potential_map = potential_from_kappa_grid(density_map, grid_spacing_mpc) # Msun
-        alpha_x_map, alpha_y_map = deflection_from_kappa_grid(density_map, grid_spacing_mpc) # Msun / Mpc
-        grid_interp_x = x / self.mpc2arcsec # Mpc
-        grid_interp_y = y / self.mpc2arcsec # Mpc
+        density_map = kappa_map * self.lens_cosmo.sigma_crit  # Msun / Mpc^2
+        potential_map = potential_from_kappa_grid(density_map, grid_spacing_mpc)  # Msun
+        alpha_x_map, alpha_y_map = deflection_from_kappa_grid(
+            density_map, grid_spacing_mpc
+        )  # Msun / Mpc
+        grid_interp_x = x / self.mpc2arcsec  # Mpc
+        grid_interp_y = y / self.mpc2arcsec  # Mpc
 
         self.deflector_dict = {
             "vel_disp": 200,
@@ -96,11 +96,15 @@ class TestInterpolationMap(object):
                 f_,
             )
             npt.assert_allclose(
-                self.deflector_dict["alpha_x_map"] / self.lens_cosmo.sigma_crit * self.mpc2arcsec,
+                self.deflector_dict["alpha_x_map"]
+                / self.lens_cosmo.sigma_crit
+                * self.mpc2arcsec,
                 f_x,
             )
             npt.assert_allclose(
-                self.deflector_dict["alpha_y_map"] / self.lens_cosmo.sigma_crit * self.mpc2arcsec,
+                self.deflector_dict["alpha_y_map"]
+                / self.lens_cosmo.sigma_crit
+                * self.mpc2arcsec,
                 f_y,
             )
             npt.assert_allclose(
@@ -122,7 +126,9 @@ class TestInterpolationMap(object):
 
         # using a different lens cosmo should trigger a re-computation
         lens_cosmo = LensCosmo(
-            cosmo=FlatLambdaCDM(H0=70, Om0=0.3), z_lens=self.mass._light.redshift, z_source=2.0
+            cosmo=FlatLambdaCDM(H0=70, Om0=0.3),
+            z_lens=self.mass._light.redshift,
+            z_source=2.0,
         )
         _ = self.mass.mass_model_lenstronomy(
             lens_cosmo=lens_cosmo,
@@ -152,7 +158,6 @@ class TestInterpolationMap(object):
         # roughly 10% difference due to divergences in the deflection kernel
         npt.assert_allclose(f_x, f_x_interp, atol=1e-1, rtol=1e-1)
         npt.assert_allclose(f_y, f_y_interp, atol=1e-1, rtol=1e-1)
-
 
     def test_mass_properties(self):
         with pytest.raises(NotImplementedError):
