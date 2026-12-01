@@ -16,7 +16,7 @@ class InterpolationMap(MassBase):
         grid_interp_y,
         vel_disp=None,
     ):
-        """
+        """NOTE: All distance units are assumed to be physical Mpc.
 
         :param light: light model (used for position of deflector and stellar mass density profile)
         :type light: ~slsim.Sources.source.Source() class instance of ParticleMap model
