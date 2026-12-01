@@ -50,6 +50,9 @@ class InterpolationMap(MassBase):
         self.grid_interp_x_mpc = grid_interp_x
         self.grid_interp_y_mpc = grid_interp_y
 
+        self._cached_lens_cosmo = None
+        self._cached_kwargs_lens = None
+
     def velocity_dispersion(self, cosmo=None):
         """Velocity dispersion of deflector. Simplified assumptions on
         anisotropy and averaged over the half-light radius.
@@ -71,29 +74,34 @@ class InterpolationMap(MassBase):
         """
         lens_mass_model_list = ["INTERPOL"]
 
-        mpc2arcsec = lens_cosmo.dd * const.arcsec  # Mpc / arcsec
-        grid_interp_x = self.grid_interp_x_mpc / mpc2arcsec  # arcseconds
-        grid_interp_y = self.grid_interp_y_mpc / mpc2arcsec  # arcseconds
+        if self._cached_lens_cosmo != lens_cosmo or self._cached_kwargs_lens is None:
+            mpc2arcsec = 1 / (lens_cosmo.dd * const.arcsec)  # arcsec / Mpc
+            grid_interp_x = self.grid_interp_x_mpc * mpc2arcsec  # arcseconds
+            grid_interp_y = self.grid_interp_y_mpc * mpc2arcsec  # arcseconds
 
-        f_ = self.f / lens_cosmo.sigma_crit / mpc2arcsec**2  # arcseconds^2
+            f_ = self.f / lens_cosmo.sigma_crit * mpc2arcsec**2  # arcseconds^2
 
-        f_x = self.f_x / lens_cosmo.sigma_crit / mpc2arcsec  # arcseconds
-        f_y = self.f_y / lens_cosmo.sigma_crit / mpc2arcsec  # arcseconds
+            f_x = self.f_x / lens_cosmo.sigma_crit * mpc2arcsec  # arcseconds
+            f_y = self.f_y / lens_cosmo.sigma_crit * mpc2arcsec  # arcseconds
 
-        kwargs_lens = {
-            "grid_interp_x": grid_interp_x,
-            "grid_interp_y": grid_interp_y,
-            "f_": f_,
-            "f_x": f_x,
-            "f_y": f_y,
-        }
-        return lens_mass_model_list, kwargs_lens
+            kwargs_lens = {
+                "grid_interp_x": grid_interp_x,
+                "grid_interp_y": grid_interp_y,
+                "f_": f_,
+                "f_x": f_x,
+                "f_y": f_y,
+            }
+
+            self._cached_kwargs_lens = kwargs_lens
+            self._cached_lens_cosmo = lens_cosmo
+
+        return lens_mass_model_list, self._cached_kwargs_lens
 
     @property
     def mass_properties(self):
-        """Properties of the NFW halo.
+        """Properties of the deflector.
 
-        :return: halo mass M200 [physical M_sol], concentration r200/rs
+        :return:
         """
         raise NotImplementedError
 
