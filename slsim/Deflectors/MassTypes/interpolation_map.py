@@ -19,7 +19,7 @@ class InterpolationMap(MassBase):
         """NOTE: All distance units are assumed to be physical Mpc.
 
         :param light: light model (used for position of deflector and stellar mass density profile)
-        :type light: ~slsim.Sources.source.Source() class instance of ParticleMap model
+        :type light: ~slsim.Sources.source.Source()
         :param potential_map: A map of pre-computed lensing potentials on a grid, in units of Msun.
             These values are converted to lenstronomy convention using the supplied cosmology
             by dividing by the critical surface density and converting Mpc^2 to arcseconds^2.
