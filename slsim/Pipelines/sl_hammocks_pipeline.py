@@ -330,7 +330,9 @@ def halo_galaxy_population(
 
         zl_tab = np.repeat(zz2[indices], Nh[indices])
         Mhosthl_tab = np.repeat(MMh[indices], Nh[indices])
-        conhl_tab = halo_population.concent_m_w_scatter(Mhosthl_tab, z, sig_c)
+        conhl_tab = halo_population.concent_m_w_scatter(
+            Mhosthl_tab, z, sig_c, mdef="vir"
+        )
         # in physical [Mpc/h]
         eliphl_tab, polarhl_tab = halo_population.gene_e_ang_halo(Mhosthl_tab)
 
