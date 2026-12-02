@@ -1,3 +1,4 @@
+import pytest
 import numpy as np
 import numpy.testing as npt
 from colossus.cosmology import cosmology
@@ -57,13 +58,14 @@ def test_concent_m_w_scatter_mdef():
             concentration.concentration(Mh_ar, "200c", z, model="diemer19"),
             rtol=1e-6,
         )
-        # the fast virial path matches colossus' own (slow) conversion
+        # the fast path matches colossus' own (slow) conversion
+        for mdef in ["vir", "200m", "500c", "2500c"]:
+            npt.assert_allclose(
+                concentration_diemer19(Mh_ar, z, mdef),
+                concentration.concentration(Mh_ar, mdef, z, model="diemer19"),
+                rtol=1e-3,
+            )
         c_vir = concentration_diemer19(Mh_ar, z, "vir")
-        npt.assert_allclose(
-            c_vir,
-            concentration.concentration(Mh_ar, "vir", z, model="diemer19"),
-            rtol=1e-3,
-        )
         # closure: (Mvir, cvir) -> (M200c, c200c) lands on the native relation
         m200c, _, c200c = mass_defs.changeMassDefinition(Mh_ar, c_vir, z, "vir", "200c")
         npt.assert_allclose(
@@ -71,3 +73,6 @@ def test_concent_m_w_scatter_mdef():
             concentration.concentration(m200c, "200c", z, model="diemer19"),
             rtol=1e-3,
         )
+    # a definition too far from 200c for the mass grid raises
+    with pytest.raises(ValueError):
+        concentration_diemer19(Mh_ar, 0.5, "100000c")

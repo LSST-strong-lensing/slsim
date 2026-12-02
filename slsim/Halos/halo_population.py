@@ -112,8 +112,9 @@ def concent_m_w_scatter(m, z, sig, mdef="200c"):
     :type  z: float
     :param sig: intrinsic scatter of logarithmic concentration parameter
     :type  sig: float
-    :param mdef: mass definition of m and of the returned concentration,
-        e.g. "200c" or "vir"
+    :param mdef: mass definition of m and of the returned concentration.
+        Any spherical-overdensity definition supported by colossus, e.g.
+        "200c", "vir", "200m" or "500c".
     :type  mdef: str
     :return: con_halo: ndarray, concentration parameter of halos
     """
@@ -137,17 +138,23 @@ def concentration_diemer19(m, z, mdef="200c"):
     :type  m: nd.array
     :param z: redshift
     :type  z: float
-    :param mdef: mass definition of m and of the returned concentration
+    :param mdef: mass definition of m and of the returned concentration.
+        Any spherical-overdensity definition supported by colossus, e.g.
+        "200c", "vir", "200m" or "500c".
     :type  mdef: str
     :return: mean concentration
     """
     m = np.asarray(m, dtype=float)
     if mdef == "200c":
         return concentration.concentration(m, "200c", z, model="diemer19")
-    log_lo = np.log10(np.min(m)) - 0.3
-    log_hi = np.log10(np.max(m)) + 0.3
-    n_grid = max(16, int((log_hi - log_lo) / 0.05) + 1)
+    # 1 dex margin so that the converted grid covers m for definitions far
+    # from 200c (e.g. "2500c")
+    log_lo = np.log10(np.min(m)) - 1.0
+    log_hi = np.log10(np.max(m)) + 1.0
+    n_grid = int((log_hi - log_lo) / 0.05) + 1
     m200c = np.logspace(log_lo, log_hi, n_grid)
     c200c = concentration.concentration(m200c, "200c", z, model="diemer19")
     m_mdef, _, c_mdef = mass_defs.changeMassDefinition(m200c, c200c, z, "200c", mdef)
+    if np.min(m) < m_mdef[0] or np.max(m) > m_mdef[-1]:
+        raise ValueError(f"mass range not covered for mdef={mdef}.")
     return np.exp(np.interp(np.log(m), np.log(m_mdef), np.log(c_mdef)))
