@@ -112,8 +112,8 @@ def concent_m_w_scatter(m, z, sig, mdef="200c"):
     :type  z: float
     :param sig: intrinsic scatter of logarithmic concentration parameter
     :type  sig: float
-    :param mdef: mass definition of m and of the returned concentration, e.g.
-        "200c" or "vir"
+    :param mdef: mass definition of m and of the returned concentration,
+        e.g. "200c" or "vir"
     :type  mdef: str
     :return: con_halo: ndarray, concentration parameter of halos
     """
@@ -128,8 +128,8 @@ def concentration_diemer19(m, z, mdef="200c"):
     """Mean concentration of Diemer & Joyce 2019 in any mass definition.
 
     The relation is native to "200c". For other definitions the native
-    relation is evaluated on a grid of M200c, converted to mdef assuming NFW
-    profiles, and interpolated in log mass. This equals colossus'
+    relation is evaluated on a grid of M200c, converted to mdef assuming
+    NFW profiles, and interpolated in log mass. This equals colossus'
     concentration(m, mdef, z, model="diemer19") to < 1e-3 but is
     vectorized; colossus root-finds halo by halo for a non-native mdef.
 
