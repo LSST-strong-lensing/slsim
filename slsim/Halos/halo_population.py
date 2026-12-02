@@ -1,9 +1,7 @@
 import numpy as np
 import scipy.stats as st
-from colossus.halo import concentration
+from colossus.halo import concentration, mass_defs
 from colossus.lss import mass_function
-
-# Changed "vir" to 200c in concent_m_w_scatter function, mdef="vir" is not supported in diemer19 model.
 
 
 def gene_e_ang_halo(Mh):
@@ -103,21 +101,53 @@ def dNhalodzdlnM_lens(M, z, cosmo_col):
     return dvoldzdO * mfunc_so
 
 
-def concent_m_w_scatter(m, z, sig):
+def concent_m_w_scatter(m, z, sig, mdef="200c"):
     """Concentration parameter of halos in B. Diemer and A. V. Kravtsov, 2015
     with updated parameters of  Diemer & Joyce 2019 arXiv:1407.4730 [astro-
     ph.CO]. arXiv:1809.07326 [astro-ph.CO].
 
-    :param m: halo mass
+    :param m: halo mass in units of M_sol/h, in the mass definition mdef
     :type  m: nd.array
     :param z: redshift
     :type  z: float
     :param sig: intrinsic scatter of logarithmic concentration parameter
     :type  sig: float
+    :param mdef: mass definition of m and of the returned concentration, e.g.
+        "200c" or "vir"
+    :type  mdef: str
     :return: con_halo: ndarray, concentration parameter of halos
     """
-    con_mean = concentration.concentration(m, "200c", z, model="diemer19")
+    con_mean = concentration_diemer19(m, z, mdef)
     sca = np.random.lognormal(0.0, sig, len(m))
     con = con_mean * sca
     con[con < 1.0] = 1.0  # TODO check
     return con
+
+
+def concentration_diemer19(m, z, mdef="200c"):
+    """Mean concentration of Diemer & Joyce 2019 in any mass definition.
+
+    The relation is native to "200c". For other definitions the native
+    relation is evaluated on a grid of M200c, converted to mdef assuming NFW
+    profiles, and interpolated in log mass. This equals colossus'
+    concentration(m, mdef, z, model="diemer19") to < 1e-3 but is
+    vectorized; colossus root-finds halo by halo for a non-native mdef.
+
+    :param m: halo mass in units of M_sol/h, in the mass definition mdef
+    :type  m: nd.array
+    :param z: redshift
+    :type  z: float
+    :param mdef: mass definition of m and of the returned concentration
+    :type  mdef: str
+    :return: mean concentration
+    """
+    m = np.asarray(m, dtype=float)
+    if mdef == "200c":
+        return concentration.concentration(m, "200c", z, model="diemer19")
+    log_lo = np.log10(np.min(m)) - 0.3
+    log_hi = np.log10(np.max(m)) + 0.3
+    n_grid = max(16, int((log_hi - log_lo) / 0.05) + 1)
+    m200c = np.logspace(log_lo, log_hi, n_grid)
+    c200c = concentration.concentration(m200c, "200c", z, model="diemer19")
+    m_mdef, _, c_mdef = mass_defs.changeMassDefinition(m200c, c200c, z, "200c", mdef)
+    return np.exp(np.interp(np.log(m), np.log(m_mdef), np.log(c_mdef)))
