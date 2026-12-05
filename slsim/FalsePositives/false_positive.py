@@ -54,7 +54,41 @@ class FalsePositive(Lens):
 
         :return: Arrays of x and y coordinates.
         """
-        return np.array([x_source]), np.array([y_source])
+        return np.atleast_1d(np.squeeze(x_source)), np.atleast_1d(np.squeeze(y_source))
+
+    def point_source_image_positions(self):
+        """Image positions of the point source of each source. A source without
+        a point source (e.g. an intruder galaxy) has no point-source image, so
+        its entry is empty; this keeps positions and magnitudes the same length
+        when point sources are rendered.
+
+        :return: list of (x-pos, y-pos) for each source
+        """
+        positions = super().point_source_image_positions()
+        return [
+            (
+                positions[i]
+                if self.source(i).point_source is not None
+                else (np.array([]), np.array([]))
+            )
+            for i in range(self.source_number)
+        ]
+
+    def point_source_magnitude(self, band, lensed=False, **kwargs):
+        """Point source magnitudes of all the sources, with an empty array for
+        a source without a point source (see point_source_image_positions).
+
+        :param band: imaging band
+        :param lensed: if True, returns the (unit-magnification) image magnitudes
+        :param kwargs: time, microlensing and kwargs_microlensing, as in
+            Lens.point_source_magnitude()
+        :return: list of point source magnitudes.
+        """
+        magnitudes = super().point_source_magnitude(band, lensed=lensed, **kwargs)
+        return [
+            magnitudes[i] if self.source(i).point_source is not None else np.array([])
+            for i in range(self.source_number)
+        ]
 
     def _point_source_magnification(self, source_index, extended=False):
         """Overrides the magnification calculation. For unlensed objects, the

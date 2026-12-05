@@ -14,6 +14,12 @@ from slsim.Sources.SourcePopulation.point_plus_extended_sources import (
 
 import slsim.Pipelines as pipelines
 from slsim.FalsePositives.false_positive import FalsePositive
+from slsim.ImageSimulation.image_simulation import (
+    lens_image,
+    point_source_image_without_variability,
+)
+from slsim.Util.param_util import magnitude_to_amplitude
+import numpy.testing as npt
 from astropy.units import Quantity
 from astropy.table import Table
 
@@ -222,6 +228,67 @@ def test_false_positive_overridden_physics_methods(fp_test_setup):
     # 3. Test _point_source_arrival_times
     arrival_times = fp_instance._point_source_arrival_times(source_index=0)
     assert np.array_equal(arrival_times, np.array([0.0]))
+
+    # 4. image positions are 1-D also for array-valued source positions
+    x_img, y_img = fp_instance._image_position_from_source(
+        x_source=np.array([x_source_test]),
+        y_source=np.array([y_source_test]),
+        source_index=0,
+    )
+    assert x_img.shape == (1,) and y_img.shape == (1,)
+
+
+def test_false_positive_mixed_point_and_extended_sources(fp_test_setup):
+    """A source without a point source (an intruder galaxy) next to one with a
+    point source must not break point-source rendering: it has no point-source
+    image and no magnitude, and the rendered point-source flux is that of the
+    quasar alone."""
+    cosmo, lens_galaxies, source_galaxies, source_quasars = fp_test_setup
+    galaxy = source_galaxies.draw_source()
+    quasar = source_quasars.draw_source()
+    galaxy.update_center(center_x=0.5, center_y=0.0)
+    quasar.update_center(center_x=-0.5, center_y=0.3)
+    fp = FalsePositive(
+        source_class=[galaxy, quasar],
+        deflector_class=lens_galaxies.draw_deflector(),
+        cosmo=cosmo,
+    )
+
+    positions = fp.point_source_image_positions()
+    magnitudes = fp.point_source_magnitude("i", lensed=True)
+    assert len(positions[0][0]) == 0 and len(magnitudes[0]) == 0
+    assert len(positions[1][0]) == 1 and len(magnitudes[1]) == 1
+    assert fp.image_number == [0, 1]
+    npt.assert_almost_equal(
+        magnitudes[1][0], quasar.point_source_magnitude("i"), decimal=10
+    )
+
+    mag_zero_point, num_pix = 27, 41
+    psf = np.zeros((11, 11))
+    psf[5, 5] = 1
+    ps_image = point_source_image_without_variability(
+        lens_class=fp,
+        band="i",
+        mag_zero_point=mag_zero_point,
+        delta_pix=0.2,
+        num_pix=num_pix,
+        psf_kernel=psf,
+        transform_pix2angle=np.diag([0.2, 0.2]),
+    )
+    npt.assert_almost_equal(
+        ps_image.sum(),
+        magnitude_to_amplitude(magnitudes[1][0], mag_zero_point),
+        decimal=6,
+    )
+    image = lens_image(
+        lens_class=fp,
+        band="i",
+        mag_zero_point=mag_zero_point,
+        num_pix=num_pix,
+        psf_kernel=psf,
+        transform_pix2angle=np.diag([0.2, 0.2]),
+    )
+    assert image.shape == (num_pix, num_pix)
 
 
 if __name__ == "__main__":
