@@ -63,8 +63,9 @@ class SourcePopBase(object):
         :param z_max: maximum redshift limit for the galaxy to be drawn.
             If no galaxy is found for this limit, None will be returned.
         :param z_min: minimum redshift limit for the galaxy to be drawn
-            (inclusive, so that objects at z = 0 such as stars can be drawn).
-            If no galaxy is found for this limit, None will be returned.
+            (inclusive, so that objects at z = 0 such as stars can be
+            drawn). If no galaxy is found for this limit, None will be
+            returned.
         :param galaxy_index: index of galaxy to pic (if provided)
         :return: dictionary of source in the form of the original
             catalog

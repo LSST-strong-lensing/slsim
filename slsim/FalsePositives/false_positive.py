@@ -79,7 +79,8 @@ class FalsePositive(Lens):
         a source without a point source (see point_source_image_positions).
 
         :param band: imaging band
-        :param lensed: if True, returns the (unit-magnification) image magnitudes
+        :param lensed: if True, returns the (unit-magnification) image
+            magnitudes
         :param kwargs: time, microlensing and kwargs_microlensing, as in
             Lens.point_source_magnitude()
         :return: list of point source magnitudes.
