@@ -1,4 +1,6 @@
+import numpy as np
 from astropy.cosmology import FlatLambdaCDM
+from astropy.table import Table
 from astropy.units import Quantity
 from slsim.Sources.SourcePopulation.point_sources import PointSources
 from slsim.Sources.SourceCatalogues.QuasarCatalog.simple_quasar import (
@@ -45,6 +47,31 @@ class TestPointSources(object):
         quasar = self.point_source.draw_source()
         assert isinstance(quasar, object)
         assert quasar.redshift > 0
+
+    def test_draw_source_redshift_window(self):
+        z = self.quasar_list["z"]
+        quasar = self.point_source.draw_source(z_max=2.0, z_min=1.0)
+        assert 1.0 <= quasar.redshift < 2.0
+        # nothing in the window: None, so that callers (e.g. FalsePositivePop) can redraw
+        assert self.point_source.draw_source(z_max=float(min(z))) is None
+
+    def test_draw_source_at_zero_redshift(self):
+        """Objects at z = 0 (e.g. stars) pass the default lower redshift limit
+        of draw_source() (FalsePositivePop only passes z_max)."""
+        stars = Table(
+            {"z": np.zeros(10), **{f"ps_mag_{b}": np.full(10, 20.0) for b in "ugrizy"}}
+        )
+        star_population = PointSources(
+            point_source_list=stars,
+            cosmo=FlatLambdaCDM(H0=70, Om0=0.3),
+            sky_area=Quantity(value=0.1, unit="deg2"),
+            # the catalog selection keeps z > z_min, so z = 0 needs z_min < 0 here
+            kwargs_cut={"z_min": -1e-10},
+            point_source_type="quasar",
+        )
+        star = star_population.draw_source(z_max=0.5)
+        assert isinstance(star, Source)
+        assert star.redshift == 0
 
     def test_point_source_init(self):
         sky_area = Quantity(value=0.1, unit="deg2")
