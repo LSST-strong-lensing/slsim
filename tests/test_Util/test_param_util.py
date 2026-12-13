@@ -484,6 +484,7 @@ def test_additional_bkg_rms_with_rescaled_coadd():
 
 
 def test_degrade_coadd_data():
+    np.random.seed(2)
     image = np.random.rand(41, 41) * 5
     variance_map = np.random.rand(41, 41)
     exposure_map = np.ones((41, 41)) * 300
