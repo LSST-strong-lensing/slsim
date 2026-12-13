@@ -79,3 +79,16 @@ def test_nonlinear_los_corrections(los_pop):
     assert isinstance(gamma1, float)
     assert isinstance(gamma2, float)
     assert isinstance(kappa, float)
+
+
+def test_los_distribution_cached(los_pop):
+    los_pop.draw_los(0.5, 0.2)
+    dist_first = los_pop._los_dist
+    assert dist_first is not None
+
+    los_pop.draw_los(0.8, 0.3)
+    assert los_pop._los_dist is dist_first
+
+    los_pop.no_correction_path = path_to_h5
+    los_pop.draw_los(0.4, 0.1)
+    assert los_pop._los_dist is not dist_first
