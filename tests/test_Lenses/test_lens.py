@@ -2359,6 +2359,25 @@ class TestSlhammock(object):
         results = self.lens_class.source_light_model_lenstronomy(band=None)[1]
         npt.assert_almost_equal(results["kwargs_source"][0]["magnitude"], 1, decimal=6)
 
+    def test_numerical_solver_disables_jax(self, monkeypatch):
+        use_jax_calls = []
+        orig = self.lens_class.deflector_mass_model_lenstronomy
+
+        def spy(source_index=None, use_jax=None):
+            use_jax_calls.append(use_jax)
+            return orig(source_index=source_index, use_jax=use_jax)
+
+        monkeypatch.setattr(self.lens_class, "deflector_mass_model_lenstronomy", spy)
+        self.lens_class._use_jax = True
+        x_src, y_src = self.lens_class.source(0).extended_source_position
+        pos_jax = self.lens_class._image_position_from_source(x_src, y_src, 0)
+        assert False in use_jax_calls
+
+        self.lens_class._use_jax = False
+        pos_cpu = self.lens_class._image_position_from_source(x_src, y_src, 0)
+        npt.assert_allclose(pos_jax[0], pos_cpu[0], atol=1e-6)
+        npt.assert_allclose(pos_jax[1], pos_cpu[1], atol=1e-6)
+
 
 class TestSNR:
     """Comprehensive tests for the SNR (signal-to-noise ratio) calculation
