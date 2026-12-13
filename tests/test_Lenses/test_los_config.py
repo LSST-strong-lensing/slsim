@@ -89,6 +89,30 @@ def test_los_distribution_cached(los_pop):
     los_pop.draw_los(0.8, 0.3)
     assert los_pop._los_dist is dist_first
 
+    # Closely spaced redshifts that round to the same 0.1 bin reuse the cache
+    los_close = los_pop.draw_los(0.54, 0.51)
+    assert los_pop._los_dist is dist_first
+    assert isinstance(los_close.convergence, float)
+
     los_pop.no_correction_path = path_to_h5
     los_pop.draw_los(0.4, 0.1)
     assert los_pop._los_dist is not dist_first
+
+
+def test_los_distribution_missing_default_files(monkeypatch):
+    from slsim.Util.ParamDistributions.kext_gext_distributions import (
+        LineOfSightDistribution,
+    )
+
+    monkeypatch.setattr("os.path.exists", lambda _path: False)
+    monkeypatch.setattr(LineOfSightDistribution, "correction_data", None)
+    monkeypatch.setattr(LineOfSightDistribution, "no_nonlinear_correction_data", None)
+
+    pop = LOSPop()
+    with pytest.warns(UserWarning, match="No file found"):
+        los_class = pop.draw_los(0.5, 0.2)
+    assert (los_class.convergence, *los_class.shear) == (0.0, 0.0, 0.0)
+    dist_cached = pop._los_dist
+    with pytest.warns(UserWarning, match="No file found"):
+        pop.draw_los(0.8, 0.3)
+    assert pop._los_dist is dist_cached
