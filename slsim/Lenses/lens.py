@@ -208,11 +208,16 @@ class Lens(LensedSystemBase):
         else:
             solver = "lenstronomy"
             if self._use_jax:
-                # The iterative solver evaluates small Python loops where JAX
-                # dispatch overhead slows things down relative to NumPy.
-                lens_model_class, kwargs_lens = self.deflector_mass_model_lenstronomy(
-                    source_index=source_index, use_jax=False
-                )
+                import jax
+
+                if jax.default_backend() == "gpu":
+                    # On GPU, iterative solving incurs heavy CPU<->GPU transfer
+                    # overhead; keep JAX on CPU where CSE profiles still benefit.
+                    lens_model_class, kwargs_lens = (
+                        self.deflector_mass_model_lenstronomy(
+                            source_index=source_index, use_jax=False
+                        )
+                    )
         lens_eq_solver = LensEquationSolver(lens_model_class)
         einstein_radius = self._approximate_einstein_radius(source_index=source_index)
         image_positions = lens_eq_solver.image_position_from_source(
