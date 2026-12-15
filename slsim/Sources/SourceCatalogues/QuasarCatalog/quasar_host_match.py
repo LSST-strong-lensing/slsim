@@ -39,13 +39,15 @@ BLACK_HOLE_MASS_RELATIONS = {
         "slope": 4.38,
         "scatter": 0.29,
     },
-    # Reines & Volonteri (2015), equation 5
+    # Suh et al. (2020) find a black hole to stellar mass ratio of about 0.3 per cent
+    # for broad-line AGN up to z ~ 2.5, with no significant evolution. The scatter is
+    # that of their fitted relation
     "blue": {
         "property": "stellar_mass",
         "pivot": 1e11,
-        "intercept": 7.45,
-        "slope": 1.05,
-        "scatter": 0.24,
+        "intercept": 11 + np.log10(0.003),
+        "slope": 1.0,
+        "scatter": 0.5,
     },
 }
 

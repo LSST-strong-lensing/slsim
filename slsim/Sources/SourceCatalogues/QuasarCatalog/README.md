@@ -21,7 +21,7 @@ Galaxies within a redshift slice $z \pm \Delta z$ are selected. The slice widens
 **3. Define the Black Hole Mass Prior**
 Each candidate galaxy gets a Gaussian prior for its expected black hole mass, with mean $m_k$ and intrinsic scatter $s_k$, based on its `galaxy_type`:
 * **Red galaxies (Bulges):** $m_k = \log_{10}[0.309 \times 10^9\,(\sigma_e/200\,\text{km s}^{-1})^{4.38}]$ with $s_k = 0.29$ dex.
-* **Blue galaxies (Disks):** $m_k = 7.45 + 1.05\,\log_{10}(M_\star/10^{11} M_\odot)$ with $s_k = 0.24$ dex.
+* **Blue galaxies (Disks):** $m_k = \log_{10}[0.003\,M_\star/M_\odot]$ with $s_k = 0.5$ dex.
 
 **4. Define the Eddington Ratio Prior**
 The population Eddington ratio ($x = \log_{10}\lambda_{\rm Edd}$) is modeled as a universal Gaussian with mean $\mu = -1.15$ and width $\sigma_\lambda = 0.30$ dex.
@@ -49,15 +49,15 @@ A quasar is dropped if every candidate is more than `max_offset_sigma` combined 
 * **Luminosity Zero Point:** The 35.27 zero point is fitted to the H$\beta$/Mg II sample of Wu & Shen (2022) to ensure the mock sits in the same $L_{3000}$ system as the virial masses. (A pure $\alpha_\nu = -0.5$ continuum would put it at 35.20; the data sit 0.07 dex higher).
 * **Bolometric Correction Scatter:** 0.1 dex matches the per-object spread in Runnoe, Brotherton & Shang (2012). Following standard SDSS catalogs, no further disk anisotropy penalty is applied.
 * **Eddington Ratio Distribution:** Bounded power-law distributions (like Korytov et al. 2019) sit too high for objects drawn from a luminosity function. The chosen Gaussian ($\mu = -1.15$, $\sigma_\lambda = 0.30$) is fitted so the mock reproduces the observed median of Wu & Shen (2022) once flux limits are applied.
-* **Mass Scaling Relations:** M–$\sigma$ (Kormendy & Ho 2013) is calibrated on bulges and applied to red galaxies. Disk/blue galaxies use the total-stellar-mass relation (Reines & Volonteri 2015), whose normalization sits over a dex lower. No morphology cut is applied.
+* **Mass Scaling Relations:** Red galaxies use the $M_{\rm BH}$–$\sigma$ relation of Kormendy & Ho (2013), which is calibrated on bulges. Blue galaxies use a constant black hole to total stellar mass ratio of 0.3 per cent. Suh et al. (2020) find that this ratio does not evolve up to $z \sim 2.5$, using broad-line AGN combined with literature samples. The local relation of Reines & Volonteri (2015) only covers $z < 0.055$ and sits about a dex lower. The scatter of 0.5 dex is that of the relation fitted by Suh et al. (2020). No morphology cut is applied.
 
 ## Validation
 
-Compared with the H$\beta$/Mg II subsample of Wu & Shen (2022) over $0.7 < z < 2$ and $i < 20.5$, medians of mock minus DR16Q:
+Compared with the H$\beta$/Mg II subsample of Wu & Shen (2022) over $0.7 < z < 2$ and $i < 20.5$, medians of mock minus DR16Q, for 3573 mock quasars drawn over 100 deg$^2$ and 205958 DR16Q quasars:
 
 | $\log M_{\rm BH}$ | $\log \lambda_{\rm Edd}$ | $\log L_{\rm bol}$ | $M_i$ |
 |---|---|---|---|
-| −0.02 | −0.06 | −0.05 | +0.14 |
+| 0.00 | −0.03 | −0.03 | +0.17 |
 
 The $L_{3000}$ zero point and the Eddington ratio distribution are fitted to this catalog, ensuring agreement by construction. The spread of $\log M_{\rm BH}$ at fixed $L_{\rm bol}$ (0.53–0.59 dex, observed 0.50–0.69) is successfully reproduced. The residual luminosity-dependent tilt in $\log M_{\rm BH}$ arises because the SkyPy velocity dispersions run low, forcing luminous quasars into the extreme tail of available hosts.
 
@@ -80,4 +80,5 @@ observed before completeness corrections (Richards et al. 2006).*
 * Richards et al. (2006), AJ 131, 2766, [arXiv:astro-ph/0601434](https://arxiv.org/abs/astro-ph/0601434)
 * Richards et al. (2006), ApJS 166, 470, [arXiv:astro-ph/0601558](https://arxiv.org/abs/astro-ph/0601558)
 * Runnoe, Brotherton & Shang (2012), MNRAS 422, 478, [arXiv:1201.5155](https://arxiv.org/abs/1201.5155)
+* Suh et al. (2020), ApJ 889, 32, [arXiv:1912.02824](https://arxiv.org/abs/1912.02824)
 * Wu & Shen (2022), ApJS 263, 42, [arXiv:2209.03987](https://arxiv.org/abs/2209.03987)
