@@ -208,8 +208,8 @@ class EPL(MassBase):
         """Mass density logarithmic slope, velocity dispersion, and optional
         multipole parameters.
 
-        :return: dictionary with gamma_pl, vel_disp [km/s], and multipole
-            parameters when active
+        :return: dictionary with gamma_pl, vel_disp [km/s], and
+            multipole parameters when active
         :rtype: dict
         """
         properties = {
