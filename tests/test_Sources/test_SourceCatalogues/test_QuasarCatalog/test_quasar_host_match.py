@@ -54,15 +54,14 @@ class TestLogBlackHoleMass:
         log_mass, scatter = log_black_hole_mass(
             ["blue", "blue"], stellar_mass=[1e11, 1e10]
         )
-        # the black hole to stellar mass ratio is a constant 0.3 per cent
-        npt.assert_allclose(log_mass, np.log10(0.003 * np.array([1e11, 1e10])))
+        npt.assert_allclose(log_mass, [1.47 * 11 - 8.56, 1.47 * 10 - 8.56])
         npt.assert_allclose(scatter, 0.5)
 
     def test_mixed_types_use_their_own_relation(self):
         log_mass, scatter = log_black_hole_mass(
             ["red", "blue"], vel_disp=[200.0, np.nan], stellar_mass=[np.nan, 1e11]
         )
-        npt.assert_allclose(log_mass, [np.log10(0.309e9), 11 + np.log10(0.003)])
+        npt.assert_allclose(log_mass, [np.log10(0.309e9), 1.47 * 11 - 8.56])
         npt.assert_allclose(scatter, [0.29, 0.5])
 
     def test_missing_property(self):
