@@ -169,6 +169,20 @@ def light2mass(
             kwargs_mass["gamma_pl"] = 2
         if "theta_E" in halo_columns:
             kwargs_mass["theta_E"] = halo_dict["theta_E"]
+        for key in (
+            "a1_a",
+            "delta_phi_m1",
+            "a3_a",
+            "delta_phi_m3",
+            "a4_a",
+            "delta_phi_m4",
+        ):
+            if key in halo_columns:
+                kwargs_mass[key] = float(halo_dict[key])
+        if "elliptical_multipole" in halo_columns:
+            kwargs_mass["elliptical_multipole"] = bool(
+                halo_dict["elliptical_multipole"]
+            )
     if "vel_disp" in kwargs_source:
         kwargs_mass["vel_disp"] = kwargs_source["vel_disp"]
     elif m_star_v_disp_scaling and "stellar_mass" in kwargs_source:

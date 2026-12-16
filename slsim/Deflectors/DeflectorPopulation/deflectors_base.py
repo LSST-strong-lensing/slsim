@@ -4,6 +4,16 @@ from slsim.Sources.SourcePopulation.galaxies import convert_catalog_to_source
 from slsim.Deflectors.deflector import Deflector
 from slsim.Deflectors import deflector_util
 
+_MULTIPOLE_NUMERIC_KEYS = (
+    "a1_a",
+    "delta_phi_m1",
+    "a3_a",
+    "delta_phi_m3",
+    "a4_a",
+    "delta_phi_m4",
+)
+_MULTIPOLE_ALLOWED_KEYS = set(_MULTIPOLE_NUMERIC_KEYS) | {"elliptical_multipole"}
+
 
 class DeflectorsBase(Galaxies):
     """Abstract Base Class to create a class that accesses a set of deflectors.
@@ -24,6 +34,7 @@ class DeflectorsBase(Galaxies):
         kwargs_mass2light=None,
         catalog_type=None,
         sis_convention=True,
+        kwargs_multipole=None,
     ):
         """
 
@@ -53,6 +64,25 @@ class DeflectorsBase(Galaxies):
          gamma_pl != 2. The non-SIS normalization solves the spherical Jeans equation
          for every deflector and is orders of magnitude slower.
         :type sis_convention: bool
+        :param kwargs_multipole: Optional multipole perturbation configuration
+         for ``mass_type="EPL"`` (maps to lenstronomy ``EPL_MULTIPOLE_M1M3M4_ELL``
+         by default, or ``EPL_MULTIPOLE_M1M3M4`` when ``elliptical_multipole=False``;
+         Paugnat & Gilman 2025, Van de Vyvere et al. 2022, Al Zaif et al. 2026).
+         Allowed keys are ``a1_a``, ``delta_phi_m1``, ``a3_a``, ``delta_phi_m3``,
+         ``a4_a``, ``delta_phi_m4``, and ``elliptical_multipole`` (bool, default True).
+         Each numeric key may be a float or a distribution dict
+         ``{"mean": ..., "std_dev": ...}`` or ``{"min": ..., "max": ...}``
+         (e.g. ``{"a3_a": {"mean": 0.0, "std_dev": 0.01},
+         "a4_a": {"mean": 0.0, "std_dev": 0.01}}``). Orientation angles follow
+         lenstronomy's convention relative to the EPL semi-major axis (eccentric
+         anomaly when ``elliptical_multipole=True``). When an amplitude is set
+         without an explicit angle, ``delta_phi_m1`` defaults to U(-pi, pi),
+         ``delta_phi_m3`` to U(-pi/6, pi/6), and ``delta_phi_m4`` to 0.0
+         (aligned with the major axis: positive ``a4_a`` is disky, negative is
+         boxy). Enabling multipoles switches ``Lens`` from the analytical ``SIE``
+         solver to lenstronomy's numerical solver and is ignored by axisymmetric
+         kinematics (``spherical=True``).
+        :type kwargs_multipole: dict or None
         """
         super().__init__(
             galaxy_list=deflector_table,
@@ -72,6 +102,9 @@ class DeflectorsBase(Galaxies):
         self._kwargs_mass2light = kwargs_mass2light
         self._gamma_pl = gamma_pl
         self._sis_convention = sis_convention
+        if kwargs_multipole is not None:
+            _validate_kwargs_multipole(kwargs_multipole)
+        self._kwargs_multipole = kwargs_multipole
         self._vel_disp_from_stellar_mass = None
         # Will be overwriten by interpolation function deriving velocity dispersion from stellar mass
 
@@ -92,7 +125,6 @@ class DeflectorsBase(Galaxies):
         :param deflector_index: index of galaxy to pic (if provided)
         :return: dictionary of complete parameterization of a deflector
         """
-
         halo_gal = self.draw_object(
             z_max=z_max, z_min=z_min, galaxy_index=deflector_index
         )
@@ -132,6 +164,8 @@ class DeflectorsBase(Galaxies):
             if self._gamma_pl is not None:
                 kwargs_mass["gamma_pl"] = _gamma_pl(self._gamma_pl)
             kwargs_mass["sis_convention"] = self._sis_convention
+            if self._kwargs_multipole is not None:
+                kwargs_mass.update(_draw_multipole_params(self._kwargs_multipole))
         if (
             "vel_disp" not in kwargs_mass
             and "stellar_mass" in kwargs_source
@@ -175,3 +209,56 @@ def _gamma_pl(gamma_pl):
                 " in DeflectorsBase class"
             )
     return 2
+
+
+def _validate_kwargs_multipole(kwargs_multipole):
+    """Validate ``kwargs_multipole`` keys and parameter specifications."""
+    if not isinstance(kwargs_multipole, dict):
+        raise ValueError("kwargs_multipole must be a dict or None.")
+    unknown_keys = set(kwargs_multipole.keys()) - _MULTIPOLE_ALLOWED_KEYS
+    if unknown_keys:
+        raise ValueError(
+            f"Unknown keys in kwargs_multipole: {sorted(unknown_keys)}. "
+            f"Allowed keys: {sorted(_MULTIPOLE_ALLOWED_KEYS)}."
+        )
+    for key, spec in kwargs_multipole.items():
+        if key == "elliptical_multipole":
+            if not isinstance(spec, bool):
+                raise ValueError("elliptical_multipole must be a bool.")
+            continue
+        if isinstance(spec, (int, float)) and not isinstance(spec, bool):
+            continue
+        if isinstance(spec, dict) and (
+            ("mean" in spec and "std_dev" in spec) or ("min" in spec and "max" in spec)
+        ):
+            continue
+        raise ValueError(
+            f"Unsupported specification for '{key}' in kwargs_multipole: {spec}. "
+            "Provide a float, {'mean': ..., 'std_dev': ...}, or {'min': ..., 'max': ...}."
+        )
+
+
+def _sample_multipole_value(spec):
+    """Draw a single scalar multipole parameter from a float or dict spec."""
+    if isinstance(spec, dict):
+        if "mean" in spec and "std_dev" in spec:
+            return float(np.random.normal(loc=spec["mean"], scale=spec["std_dev"]))
+        return float(np.random.uniform(low=spec["min"], high=spec["max"]))
+    return float(spec)
+
+
+def _draw_multipole_params(kwargs_multipole):
+    """Sample multipole parameters for one EPL deflector realization."""
+    drawn = {}
+    for key in _MULTIPOLE_NUMERIC_KEYS:
+        if key in kwargs_multipole:
+            drawn[key] = _sample_multipole_value(kwargs_multipole[key])
+    if "a1_a" in kwargs_multipole and "delta_phi_m1" not in kwargs_multipole:
+        drawn["delta_phi_m1"] = float(np.random.uniform(-np.pi, np.pi))
+    if "a3_a" in kwargs_multipole and "delta_phi_m3" not in kwargs_multipole:
+        drawn["delta_phi_m3"] = float(np.random.uniform(-np.pi / 6.0, np.pi / 6.0))
+    if "a4_a" in kwargs_multipole and "delta_phi_m4" not in kwargs_multipole:
+        drawn["delta_phi_m4"] = 0.0
+    if "elliptical_multipole" in kwargs_multipole:
+        drawn["elliptical_multipole"] = kwargs_multipole["elliptical_multipole"]
+    return drawn

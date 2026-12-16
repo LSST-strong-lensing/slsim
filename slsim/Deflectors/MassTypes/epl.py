@@ -17,6 +17,13 @@ class EPL(MassBase):
         e1=0,
         e2=0,
         sis_convention=False,
+        a1_a=0.0,
+        delta_phi_m1=0.0,
+        a3_a=0.0,
+        delta_phi_m3=0.0,
+        a4_a=0.0,
+        delta_phi_m4=0.0,
+        elliptical_multipole=True,
     ):
         """
 
@@ -27,6 +34,33 @@ class EPL(MassBase):
         :param vel_disp: velocity dispersion [km/s].
         :param gamma_pl: logarithmic slope of the mass density profile (2 is isothermal)
         :param sis_convention: if using the SIS convention to normalize the Einstein radius or not
+        :param a1_a: m=1 multipole perturbation amplitude (lopsidedness), scaled by theta_E
+         in lenstronomy's ``EPL_MULTIPOLE_M1M3M4[_ELL]`` convention (typical astrophysical
+         values |a_m/a| ~ 0.01--0.02; e.g. Al Zaif et al. 2026).
+        :param delta_phi_m1: m=1 multipole orientation [rad] in lenstronomy's convention
+         (East-to-North relative to the EPL semi-major axis; eccentric anomaly when
+         ``elliptical_multipole=True``, polar angle when ``False``).
+        :param a3_a: m=3 multipole perturbation amplitude, scaled by theta_E.
+        :param delta_phi_m3: m=3 multipole orientation [rad] relative to the EPL semi-major
+         axis in lenstronomy's convention (eccentric anomaly when ``elliptical_multipole=True``).
+        :param a4_a: m=4 multipole perturbation amplitude (positive=disky, negative=boxy
+         at ``delta_phi_m4=0``; Van de Vyvere et al. 2022), scaled by theta_E.
+        :param delta_phi_m4: m=4 multipole orientation [rad] relative to the EPL semi-major
+         axis in lenstronomy's convention (eccentric anomaly when ``elliptical_multipole=True``).
+        :param elliptical_multipole: if True (default), uses ``EPL_MULTIPOLE_M1M3M4_ELL``
+         (elliptical multipoles exact for general axis ratio q; Paugnat & Gilman 2025).
+         If False, uses circular multipoles ``EPL_MULTIPOLE_M1M3M4``.
+
+        Notes:
+            - When any multipole amplitude is non-zero (and ``theta_E > 0``), ``Lens``
+              automatically switches from the analytical ``SIE`` solver to lenstronomy's
+              numerical lens-equation solver.
+            - Calling ``mass_model_lenstronomy(spherical=True)`` (e.g. from axisymmetric
+              JAM kinematics in ``DeflectorKinematics``) ignores multipole perturbations.
+            - Analytical Einstein-radius estimates (``Lens.einstein_radius`` and
+              ``Deflector.theta_e_infinity``) use the underlying EPL ``theta_E``, which
+              is accurate to <0.5% in the perturbative regime (|a_m/a| <= 0.05) because
+              azimuthal averages of cos(m * phi) vanish at linear order.
         """
         if theta_E is None and vel_disp is None:
             raise ValueError(
@@ -38,12 +72,27 @@ class EPL(MassBase):
         self._theta_E = theta_E
         self._gamma_pl = gamma_pl
         self._e1_mass, self._e2_mass = e1, e2
+        self._a1_a = float(a1_a)
+        self._delta_phi_m1 = float(delta_phi_m1)
+        self._a3_a = float(a3_a)
+        self._delta_phi_m3 = float(delta_phi_m3)
+        self._a4_a = float(a4_a)
+        self._delta_phi_m4 = float(delta_phi_m4)
+        self._elliptical_multipole = bool(elliptical_multipole)
+
+    @property
+    def _has_multipoles(self):
+        """Whether any higher-order multipole amplitude (m=1, 3, 4) is non-
+        zero."""
+        return (self._a1_a != 0.0) or (self._a3_a != 0.0) or (self._a4_a != 0.0)
 
     def velocity_dispersion(self, cosmo=None):
-        """Velocity dispersion of deflector. If velocity dispersion is not
-        provided in the deflector dict, None will be returned. Then,
-        _einstein_radius() function expects value of einstein radius in the
-        deflector dict which will be used in mass_model_lenstronomy() function.
+        """Velocity dispersion of deflector.
+
+        If velocity dispersion is not provided in the deflector dict,
+        None will be returned. Then, _einstein_radius() function expects
+        value of einstein radius in the deflector dict which will be
+        used in mass_model_lenstronomy() function.
 
         :param cosmo: cosmology. This parameter is not used in this
             function. We use it as a dummy input for consistency with
@@ -113,6 +162,26 @@ class EPL(MassBase):
                 "center_y": center_y,
             }
         ]
+        if spherical is False and self._has_multipoles and theta_E > 0:
+            model_name = (
+                "EPL_MULTIPOLE_M1M3M4_ELL"
+                if self._elliptical_multipole
+                else "EPL_MULTIPOLE_M1M3M4"
+            )
+            kwargs_lens_mass[0].update(
+                {
+                    "e1": e1_mass_lenstronomy,
+                    "e2": e2_mass_lenstronomy,
+                    "a1_a": self._a1_a,
+                    "delta_phi_m1": self._delta_phi_m1,
+                    "a3_a": self._a3_a,
+                    "delta_phi_m3": self._delta_phi_m3,
+                    "a4_a": self._a4_a,
+                    "delta_phi_m4": self._delta_phi_m4,
+                }
+            )
+            return [model_name], kwargs_lens_mass
+
         if (spherical is True) or (self._e1_mass == 0 and self._e2_mass == 0):
             _spherical = True
         else:
@@ -136,13 +205,30 @@ class EPL(MassBase):
 
     @property
     def mass_properties(self):
-        """Mass density logarithmic slope.
+        """Mass density logarithmic slope, velocity dispersion, and optional
+        multipole parameters.
 
-        :return: gamma (with =2 is isothermal), velocity dispersion
-            [km/s]
+        :return: dictionary with gamma_pl, vel_disp [km/s], and multipole
+            parameters when active
         :rtype: dict
         """
-        return {"gamma_pl": self._gamma_pl, "vel_disp": self.velocity_dispersion()}
+        properties = {
+            "gamma_pl": self._gamma_pl,
+            "vel_disp": self.velocity_dispersion(),
+        }
+        if self._has_multipoles:
+            properties.update(
+                {
+                    "a1_a": self._a1_a,
+                    "delta_phi_m1": self._delta_phi_m1,
+                    "a3_a": self._a3_a,
+                    "delta_phi_m3": self._delta_phi_m3,
+                    "a4_a": self._a4_a,
+                    "delta_phi_m4": self._delta_phi_m4,
+                    "elliptical_multipole": self._elliptical_multipole,
+                }
+            )
+        return properties
 
     @property
     def ellipticity(self):
