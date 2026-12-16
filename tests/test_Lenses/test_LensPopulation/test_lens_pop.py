@@ -558,5 +558,27 @@ def test_num_sources_tested_and_test_area(gg_lens_pop_instance):
     f"but got {num_sources_range}"
 
 
+def test_draw_population_forwards_use_jax(gg_lens_pop_instance, monkeypatch):
+    from slsim.Deflectors.deflector import Deflector
+
+    seen = []
+    orig_theta_e = Deflector.theta_e_infinity
+
+    def spy_theta_e(self, cosmo, use_jax=True):
+        seen.append(use_jax)
+        return orig_theta_e(self, cosmo=cosmo, use_jax=use_jax)
+
+    monkeypatch.setattr(Deflector, "theta_e_infinity", spy_theta_e)
+    pop = LensPop(
+        deflector_population=gg_lens_pop_instance._lens_galaxies,
+        source_population=gg_lens_pop_instance._sources,
+        cosmo=gg_lens_pop_instance.cosmo,
+        sky_area=gg_lens_pop_instance.sky_area,
+        use_jax=False,
+    )
+    pop.draw_population(kwargs_lens_cuts={}, speed_factor=max(1, pop.deflector_number))
+    assert seen == [False]
+
+
 if __name__ == "__main__":
     pytest.main()
