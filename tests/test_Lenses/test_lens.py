@@ -2359,9 +2359,7 @@ class TestSlhammock(object):
         results = self.lens_class.source_light_model_lenstronomy(band=None)[1]
         npt.assert_almost_equal(results["kwargs_source"][0]["magnitude"], 1, decimal=6)
 
-    def test_numerical_solver_disables_jax_on_gpu(self, monkeypatch):
-        import jax
-
+    def test_numerical_solver_disables_jax(self, monkeypatch):
         use_jax_calls = []
         orig = self.lens_class.deflector_mass_model_lenstronomy
 
@@ -2372,22 +2370,13 @@ class TestSlhammock(object):
         monkeypatch.setattr(self.lens_class, "deflector_mass_model_lenstronomy", spy)
         self.lens_class._use_jax = True
         x_src, y_src = self.lens_class.source(0).extended_source_position
-
-        # On GPU backend, numerical solver falls back to use_jax=False
-        monkeypatch.setattr(jax, "default_backend", lambda: "gpu")
-        pos_gpu_fallback = self.lens_class._image_position_from_source(x_src, y_src, 0)
+        pos_jax = self.lens_class._image_position_from_source(x_src, y_src, 0)
         assert False in use_jax_calls
-
-        # On CPU backend, numerical solver keeps use_jax enabled
-        use_jax_calls.clear()
-        monkeypatch.setattr(jax, "default_backend", lambda: "cpu")
-        self.lens_class._image_position_from_source(x_src, y_src, 0)
-        assert False not in use_jax_calls
 
         self.lens_class._use_jax = False
         pos_cpu = self.lens_class._image_position_from_source(x_src, y_src, 0)
-        npt.assert_allclose(pos_gpu_fallback[0], pos_cpu[0], atol=1e-6)
-        npt.assert_allclose(pos_gpu_fallback[1], pos_cpu[1], atol=1e-6)
+        npt.assert_allclose(pos_jax[0], pos_cpu[0], atol=1e-6)
+        npt.assert_allclose(pos_jax[1], pos_cpu[1], atol=1e-6)
 
 
 class TestSNR:
