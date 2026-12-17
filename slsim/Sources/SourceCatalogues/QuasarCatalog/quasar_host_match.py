@@ -39,13 +39,15 @@ BLACK_HOLE_MASS_RELATIONS = {
         "slope": 4.38,
         "scatter": 0.29,
     },
-    # Reines & Volonteri (2015), equation 5
+    # Suh et al. (2020), fit to broad-line AGN up to z ~ 2.5 combined with local
+    # samples, log M_BH = 1.47 log M* - 8.56, written around the pivot. They find no
+    # significant evolution with redshift
     "blue": {
         "property": "stellar_mass",
         "pivot": 1e11,
-        "intercept": 7.45,
-        "slope": 1.05,
-        "scatter": 0.24,
+        "intercept": 1.47 * 11 - 8.56,
+        "slope": 1.47,
+        "scatter": 0.5,
     },
 }
 
