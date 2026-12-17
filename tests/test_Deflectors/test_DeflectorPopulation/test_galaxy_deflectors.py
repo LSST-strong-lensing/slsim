@@ -248,6 +248,12 @@ def component_flux_fraction(kwargs_light):
 
 
 def test_galaxy_deflectors_kwargs_multipole():
+    from slsim.Util.ParamDistributions.multipole_distributions import (
+        MultiPoleDistributions,
+    )
+
+    assert MultiPoleDistributions().draw_multipole_params() == {}
+
     cosmo = FlatLambdaCDM(H0=70, Om0=0.3)
     sky_area = Quantity(value=0.05, unit="deg2")
 
@@ -264,6 +270,7 @@ def test_galaxy_deflectors_kwargs_multipole():
             "elliptical_multipole": False,
         },
     )
+    assert isinstance(pop, MultiPoleDistributions)
     deflector = pop.draw_deflector()
     props = deflector.mass_properties
     assert -0.02 <= props["a3_a"] <= 0.02

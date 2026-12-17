@@ -3,6 +3,7 @@ from slsim.Sources.SourcePopulation.galaxies import galaxy_projected_eccentricit
 from slsim.Deflectors.MassLightConnection.richness2mass import mass_richness_relation
 from slsim.Halos.halo_population import concent_m_w_scatter
 from slsim.Deflectors.deflector import Deflector
+from slsim.Deflectors.MassTypes.multipole_base import MULTIPOLE_PARAM_NAMES
 from slsim.Util import param_util
 import numpy as np
 from colossus.cosmology import cosmology as colossus_cosmo
@@ -169,14 +170,7 @@ def light2mass(
             kwargs_mass["gamma_pl"] = 2
         if "theta_E" in halo_columns:
             kwargs_mass["theta_E"] = halo_dict["theta_E"]
-        for key in (
-            "a1_a",
-            "delta_phi_m1",
-            "a3_a",
-            "delta_phi_m3",
-            "a4_a",
-            "delta_phi_m4",
-        ):
+        for key in MULTIPOLE_PARAM_NAMES:
             if key in halo_columns:
                 kwargs_mass[key] = float(halo_dict[key])
         if "elliptical_multipole" in halo_columns:
