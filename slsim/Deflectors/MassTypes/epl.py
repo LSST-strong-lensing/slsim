@@ -122,9 +122,6 @@ class EPL(MassBase, MultipoleBase):
         else:
             theta_E = self._einstein_radius(lens_cosmo=lens_cosmo)
 
-        e1_mass_lenstronomy, e2_mass_lenstronomy = ellipticity_slsim_to_lenstronomy(
-            e1_slsim=self._e1_mass, e2_slsim=self._e2_mass
-        )
         center_x, center_y = self._light.extended_source_position
         kwargs_lens_mass = [
             {
@@ -135,33 +132,36 @@ class EPL(MassBase, MultipoleBase):
             }
         ]
         if spherical is False and self.has_multipoles and theta_E > 0:
-            model_name = (
-                "EPL_MULTIPOLE_M1M3M4_ELL"
-                if self._elliptical_multipole
-                else "EPL_MULTIPOLE_M1M3M4"
-            )
-            kwargs_lens_mass[0]["e1"] = e1_mass_lenstronomy
-            kwargs_lens_mass[0]["e2"] = e2_mass_lenstronomy
-            kwargs_lens_mass[0].update(self.multipole_kwargs_lenstronomy())
-            return [model_name], kwargs_lens_mass
-
-        if (spherical is True) or (self._e1_mass == 0 and self._e2_mass == 0):
-            _spherical = True
-        else:
             _spherical = False
-
-        if gamma == 2:
-            if _spherical is True:
-                lens_mass_model_list = ["SIS"]
-            else:
-                lens_mass_model_list = ["SIE"]
-            kwargs_lens_mass[0].pop("gamma")
+            lens_mass_model_list = [
+                (
+                    "EPL_MULTIPOLE_M1M3M4_ELL"
+                    if self._elliptical_multipole
+                    else "EPL_MULTIPOLE_M1M3M4"
+                )
+            ]
+            kwargs_lens_mass[0].update(self.multipole_kwargs_lenstronomy())
         else:
-            if _spherical is True:
-                lens_mass_model_list = ["SPP"]
+            if (spherical is True) or (self._e1_mass == 0 and self._e2_mass == 0):
+                _spherical = True
             else:
-                lens_mass_model_list = ["EPL"]
+                _spherical = False
+
+            if gamma == 2:
+                if _spherical is True:
+                    lens_mass_model_list = ["SIS"]
+                else:
+                    lens_mass_model_list = ["SIE"]
+                kwargs_lens_mass[0].pop("gamma")
+            else:
+                if _spherical is True:
+                    lens_mass_model_list = ["SPP"]
+                else:
+                    lens_mass_model_list = ["EPL"]
         if _spherical is False:
+            e1_mass_lenstronomy, e2_mass_lenstronomy = ellipticity_slsim_to_lenstronomy(
+                e1_slsim=self._e1_mass, e2_slsim=self._e2_mass
+            )
             kwargs_lens_mass[0]["e1"] = e1_mass_lenstronomy
             kwargs_lens_mass[0]["e2"] = e2_mass_lenstronomy
         return lens_mass_model_list, kwargs_lens_mass

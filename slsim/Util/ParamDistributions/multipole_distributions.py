@@ -32,13 +32,45 @@ class MultiPoleDistributions(object):
             is boxy).
         :type kwargs_multipole: dict or None
         """
+        self._kwargs_multipole = kwargs_multipole
+        self._multipole_fixed = {}
+        self._multipole_distributions = []
         if kwargs_multipole is not None:
             self._validate_kwargs_multipole(kwargs_multipole)
-        self._kwargs_multipole = kwargs_multipole
+            resolved = dict(kwargs_multipole)
+            if "a1_a" in resolved and "delta_phi_m1" not in resolved:
+                resolved["delta_phi_m1"] = {"min": -np.pi, "max": np.pi}
+            if "a3_a" in resolved and "delta_phi_m3" not in resolved:
+                resolved["delta_phi_m3"] = {"min": -np.pi / 6.0, "max": np.pi / 6.0}
+            if "a4_a" in resolved and "delta_phi_m4" not in resolved:
+                resolved["delta_phi_m4"] = 0.0
+            for key in MULTIPOLE_PARAM_NAMES:
+                if key in resolved:
+                    spec = resolved[key]
+                    if isinstance(spec, dict):
+                        self._multipole_distributions.append((key, spec))
+                    else:
+                        self._multipole_fixed[key] = float(spec)
+            if "elliptical_multipole" in resolved:
+                self._multipole_fixed["elliptical_multipole"] = resolved[
+                    "elliptical_multipole"
+                ]
 
     @staticmethod
     def _validate_kwargs_multipole(kwargs_multipole):
-        """Validate ``kwargs_multipole`` keys and parameter specifications."""
+        """Validate ``kwargs_multipole`` keys and parameter specifications.
+
+        :param kwargs_multipole: Multipole perturbation configuration
+            dictionary. Allowed keys are ``a1_a``, ``delta_phi_m1``,
+            ``a3_a``, ``delta_phi_m3``, ``a4_a``, ``delta_phi_m4`` (each
+            mapped to a float/int or a distribution dict ``{"mean":
+            float, "std_dev": float}`` or ``{"min": float, "max":
+            float}``), and ``elliptical_multipole`` (bool).
+        :type kwargs_multipole: dict
+        :raises ValueError: If ``kwargs_multipole`` is not a dict,
+            contains unknown keys, or has an unsupported parameter
+            specification.
+        """
         if not isinstance(kwargs_multipole, dict):
             raise ValueError("kwargs_multipole must be a dict or None.")
         unknown_keys = set(kwargs_multipole.keys()) - _MULTIPOLE_ALLOWED_KEYS
@@ -66,39 +98,32 @@ class MultiPoleDistributions(object):
 
     @staticmethod
     def _sample_multipole_value(spec):
-        """Draw a single scalar multipole parameter from a float or dict
-        spec."""
-        if isinstance(spec, dict):
-            if "mean" in spec and "std_dev" in spec:
-                return float(np.random.normal(loc=spec["mean"], scale=spec["std_dev"]))
-            return float(np.random.uniform(low=spec["min"], high=spec["max"]))
-        return float(spec)
+        """Draw a single scalar multipole parameter from a distribution spec.
+
+        :param spec: Distribution specification dictionary, either
+            Gaussian ``{"mean": float, "std_dev": float}`` or uniform
+            ``{"min": float, "max": float}``.
+        :type spec: dict
+        :return: Drawn scalar multipole parameter value.
+        :rtype: float
+        """
+        if "mean" in spec and "std_dev" in spec:
+            return float(np.random.normal(loc=spec["mean"], scale=spec["std_dev"]))
+        return float(np.random.uniform(low=spec["min"], high=spec["max"]))
 
     def draw_multipole_params(self):
-        """Sample multipole parameters for one deflector realization."""
+        """Sample multipole parameters for one deflector realization.
+
+        :return: Dictionary mapping active multipole keys (among
+            ``a1_a``, ``delta_phi_m1``, ``a3_a``, ``delta_phi_m3``,
+            ``a4_a``, ``delta_phi_m4``, and ``elliptical_multipole``) to
+            sampled scalar values (float or bool), or an empty dict when
+            ``kwargs_multipole`` is None.
+        :rtype: dict
+        """
         if self._kwargs_multipole is None:
             return {}
-        drawn = {}
-        for key in MULTIPOLE_PARAM_NAMES:
-            if key in self._kwargs_multipole:
-                drawn[key] = self._sample_multipole_value(self._kwargs_multipole[key])
-        if (
-            "a1_a" in self._kwargs_multipole
-            and "delta_phi_m1" not in self._kwargs_multipole
-        ):
-            drawn["delta_phi_m1"] = float(np.random.uniform(-np.pi, np.pi))
-        if (
-            "a3_a" in self._kwargs_multipole
-            and "delta_phi_m3" not in self._kwargs_multipole
-        ):
-            drawn["delta_phi_m3"] = float(np.random.uniform(-np.pi / 6.0, np.pi / 6.0))
-        if (
-            "a4_a" in self._kwargs_multipole
-            and "delta_phi_m4" not in self._kwargs_multipole
-        ):
-            drawn["delta_phi_m4"] = 0.0
-        if "elliptical_multipole" in self._kwargs_multipole:
-            drawn["elliptical_multipole"] = self._kwargs_multipole[
-                "elliptical_multipole"
-            ]
+        drawn = dict(self._multipole_fixed)
+        for key, spec in self._multipole_distributions:
+            drawn[key] = self._sample_multipole_value(spec)
         return drawn

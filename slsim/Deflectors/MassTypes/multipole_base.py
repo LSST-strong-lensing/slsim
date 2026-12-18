@@ -59,18 +59,39 @@ class MultipoleBase(object):
         self._a4_a = float(a4_a)
         self._delta_phi_m4 = float(delta_phi_m4)
         self._elliptical_multipole = bool(elliptical_multipole)
+        self._has_multipoles = (
+            (self._a1_a != 0.0) or (self._a3_a != 0.0) or (self._a4_a != 0.0)
+        )
+        self._multipole_kwargs_lenstronomy = {
+            "a1_a": self._a1_a,
+            "delta_phi_m1": (0.0 if self._delta_phi_m1 == 0.0 else -self._delta_phi_m1),
+            "a3_a": self._a3_a,
+            "delta_phi_m3": (0.0 if self._delta_phi_m3 == 0.0 else -self._delta_phi_m3),
+            "a4_a": self._a4_a,
+            "delta_phi_m4": (0.0 if self._delta_phi_m4 == 0.0 else -self._delta_phi_m4),
+        }
 
     @property
     def has_multipoles(self):
         """Whether any higher-order multipole amplitude (m=1, 3, 4) is non-
-        zero."""
-        return (self._a1_a != 0.0) or (self._a3_a != 0.0) or (self._a4_a != 0.0)
+        zero.
+
+        :return: True if any multipole amplitude is non-zero, False
+            otherwise.
+        :rtype: bool
+        """
+        return self._has_multipoles
 
     @property
     def multipole_properties(self):
-        """Multipole parameters in SLSim convention, or empty dict if
-        inactive."""
-        if not self.has_multipoles:
+        """Multipole parameters in SLSim convention, or empty dict if inactive.
+
+        :return: Dictionary of multipole amplitudes, North-to-East
+            orientation angles, and ``elliptical_multipole`` flag when
+            active; empty dict otherwise.
+        :rtype: dict
+        """
+        if not self._has_multipoles:
             return {}
         return {
             "a1_a": self._a1_a,
@@ -84,12 +105,11 @@ class MultipoleBase(object):
 
     def multipole_kwargs_lenstronomy(self):
         """Return multipole kwargs converted to lenstronomy's East-to-North
-        convention."""
-        return {
-            "a1_a": self._a1_a,
-            "delta_phi_m1": 0.0 if self._delta_phi_m1 == 0.0 else -self._delta_phi_m1,
-            "a3_a": self._a3_a,
-            "delta_phi_m3": 0.0 if self._delta_phi_m3 == 0.0 else -self._delta_phi_m3,
-            "a4_a": self._a4_a,
-            "delta_phi_m4": 0.0 if self._delta_phi_m4 == 0.0 else -self._delta_phi_m4,
-        }
+        convention.
+
+        :return: Dictionary containing ``a1_a``, ``delta_phi_m1``,
+            ``a3_a``, ``delta_phi_m3``, ``a4_a``, and ``delta_phi_m4``
+            with angles converted to lenstronomy's convention.
+        :rtype: dict
+        """
+        return self._multipole_kwargs_lenstronomy.copy()
