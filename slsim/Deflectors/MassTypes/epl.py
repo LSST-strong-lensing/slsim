@@ -3,9 +3,10 @@ from slsim.Deflectors.MassLightConnection.velocity_dispersion import (
     theta_E_from_vel_disp_epl,
 )
 from slsim.Deflectors.MassTypes.mass_base import MassBase
+from slsim.Deflectors.MassTypes.multipole_base import MultipoleBase
 
 
-class EPL(MassBase):
+class EPL(MassBase, MultipoleBase):
     """Deflector with an elliptical power-law and a Sersic light model."""
 
     def __init__(
@@ -17,6 +18,7 @@ class EPL(MassBase):
         e1=0,
         e2=0,
         sis_convention=False,
+        **kwargs_multipole,
     ):
         """
 
@@ -27,23 +29,42 @@ class EPL(MassBase):
         :param vel_disp: velocity dispersion [km/s].
         :param gamma_pl: logarithmic slope of the mass density profile (2 is isothermal)
         :param sis_convention: if using the SIS convention to normalize the Einstein radius or not
+        :param kwargs_multipole: Optional multipole perturbation parameters
+         forwarded to :class:`MultipoleBase` (``a1_a``, ``delta_phi_m1``,
+         ``a3_a``, ``delta_phi_m3``, ``a4_a``, ``delta_phi_m4``,
+         ``elliptical_multipole``). Angles follow SLSim's North-to-East
+         convention relative to the EPL semi-major axis.
+
+        Notes:
+            - When any multipole amplitude is non-zero (and ``theta_E > 0``), ``Lens``
+              automatically switches from the analytical ``SIE`` solver to lenstronomy's
+              numerical lens-equation solver.
+            - Calling ``mass_model_lenstronomy(spherical=True)`` (e.g. from axisymmetric
+              JAM kinematics in ``DeflectorKinematics``) ignores multipole perturbations.
+            - Analytical Einstein-radius estimates (``Lens.einstein_radius`` and
+              ``Deflector.theta_e_infinity``) use the underlying EPL ``theta_E``, which
+              is accurate to <0.5% in the perturbative regime (|a_m/a| <= 0.05) because
+              azimuthal averages of cos(m * phi) vanish at linear order.
         """
         if theta_E is None and vel_disp is None:
             raise ValueError(
                 "Either Einstein radius theta_E or velocity dispersion vel_disp argument need to be "
                 "provided for the EPL model."
             )
-        super().__init__(light=light, vel_disp=vel_disp)
+        MassBase.__init__(self, light=light, vel_disp=vel_disp)
+        MultipoleBase.__init__(self, **kwargs_multipole)
         self._sis_convention = sis_convention
         self._theta_E = theta_E
         self._gamma_pl = gamma_pl
         self._e1_mass, self._e2_mass = e1, e2
 
     def velocity_dispersion(self, cosmo=None):
-        """Velocity dispersion of deflector. If velocity dispersion is not
-        provided in the deflector dict, None will be returned. Then,
-        _einstein_radius() function expects value of einstein radius in the
-        deflector dict which will be used in mass_model_lenstronomy() function.
+        """Velocity dispersion of deflector.
+
+        If velocity dispersion is not provided in the deflector dict,
+        None will be returned. Then, _einstein_radius() function expects
+        value of einstein radius in the deflector dict which will be
+        used in mass_model_lenstronomy() function.
 
         :param cosmo: cosmology. This parameter is not used in this
             function. We use it as a dummy input for consistency with
@@ -101,9 +122,6 @@ class EPL(MassBase):
         else:
             theta_E = self._einstein_radius(lens_cosmo=lens_cosmo)
 
-        e1_mass_lenstronomy, e2_mass_lenstronomy = ellipticity_slsim_to_lenstronomy(
-            e1_slsim=self._e1_mass, e2_slsim=self._e2_mass
-        )
         center_x, center_y = self._light.extended_source_position
         kwargs_lens_mass = [
             {
@@ -113,36 +131,56 @@ class EPL(MassBase):
                 "center_y": center_y,
             }
         ]
-        if (spherical is True) or (self._e1_mass == 0 and self._e2_mass == 0):
-            _spherical = True
-        else:
+        if spherical is False and self.has_multipoles and theta_E > 0:
             _spherical = False
-
-        if gamma == 2:
-            if _spherical is True:
-                lens_mass_model_list = ["SIS"]
-            else:
-                lens_mass_model_list = ["SIE"]
-            kwargs_lens_mass[0].pop("gamma")
+            lens_mass_model_list = [
+                (
+                    "EPL_MULTIPOLE_M1M3M4_ELL"
+                    if self._elliptical_multipole
+                    else "EPL_MULTIPOLE_M1M3M4"
+                )
+            ]
+            kwargs_lens_mass[0].update(self.multipole_kwargs_lenstronomy())
         else:
-            if _spherical is True:
-                lens_mass_model_list = ["SPP"]
+            if (spherical is True) or (self._e1_mass == 0 and self._e2_mass == 0):
+                _spherical = True
             else:
-                lens_mass_model_list = ["EPL"]
+                _spherical = False
+
+            if gamma == 2:
+                if _spherical is True:
+                    lens_mass_model_list = ["SIS"]
+                else:
+                    lens_mass_model_list = ["SIE"]
+                kwargs_lens_mass[0].pop("gamma")
+            else:
+                if _spherical is True:
+                    lens_mass_model_list = ["SPP"]
+                else:
+                    lens_mass_model_list = ["EPL"]
         if _spherical is False:
+            e1_mass_lenstronomy, e2_mass_lenstronomy = ellipticity_slsim_to_lenstronomy(
+                e1_slsim=self._e1_mass, e2_slsim=self._e2_mass
+            )
             kwargs_lens_mass[0]["e1"] = e1_mass_lenstronomy
             kwargs_lens_mass[0]["e2"] = e2_mass_lenstronomy
         return lens_mass_model_list, kwargs_lens_mass
 
     @property
     def mass_properties(self):
-        """Mass density logarithmic slope.
+        """Mass density logarithmic slope, velocity dispersion, and optional
+        multipole parameters.
 
-        :return: gamma (with =2 is isothermal), velocity dispersion
-            [km/s]
+        :return: dictionary with gamma_pl, vel_disp [km/s], and
+            multipole parameters when active
         :rtype: dict
         """
-        return {"gamma_pl": self._gamma_pl, "vel_disp": self.velocity_dispersion()}
+        properties = {
+            "gamma_pl": self._gamma_pl,
+            "vel_disp": self.velocity_dispersion(),
+        }
+        properties.update(self.multipole_properties)
+        return properties
 
     @property
     def ellipticity(self):
