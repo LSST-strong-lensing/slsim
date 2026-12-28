@@ -52,6 +52,7 @@ class SupernovaeSourceMorphology(SourceMorphology):
             - 'kernels': List or 3D array of 2D kernel maps normalized to 1.
             - 'pixel_scales_m': 1D array of pixel scales in meters corresponding to each kernel.
         """
+        self._observing_wavelength_band = observing_wavelength_band
         try:
             self.band = get_sncosmo_filtername(observing_wavelength_band)
         except ValueError:
@@ -109,7 +110,7 @@ class SupernovaeSourceMorphology(SourceMorphology):
         else:
             self._sn_model = sncosmo.Model(source=self.sn_model_name)
 
-        self._bandpass = get_sncosmo_bandpass(self.band)
+        self._bandpass = get_sncosmo_bandpass(self._observing_wavelength_band)
 
         # Generate the analytical anchors automatically
         min_t = self._sn_model.mintime()

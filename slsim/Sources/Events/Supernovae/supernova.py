@@ -211,8 +211,7 @@ class Supernova(sncosmo.Model):
                         "Both peak_apparent_mag and absolute_mag were given, choosing absolute_mag."
                     )
         elif peak_apparent_mag is not None:
-            if peak_apparent_mag_band is not None:
-                peak_apparent_mag_band = get_sncosmo_bandpass(peak_apparent_mag_band)
+            peak_apparent_mag_band = get_sncosmo_bandpass(peak_apparent_mag_band)
             self.set_source_peakmag(peak_apparent_mag, peak_apparent_mag_band, magsys)
         else:
             warn(

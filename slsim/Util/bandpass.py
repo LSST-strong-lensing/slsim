@@ -52,8 +52,8 @@ def check_speclite_name(band):
     """Check whether the raw band name is a valid speclite filter.
 
     Returns the band name if valid, otherwise returns None. This is the
-    default ``speclite_fmt`` for observatories whose band names match their
-    speclite filter names.
+    default ``speclite_fmt`` for observatories whose band names match
+    their speclite filter names.
 
     :param band: band name to check
     :type band: str
@@ -111,8 +111,16 @@ def register_observatory(
         import slsim.Util.bandpass as bandpass
 
         custom_band_obs = {
-            "A": {"exposure_time": 90.0, "sky_brightness": 22.0},
-            "B": {"exposure_time": 90.0, "sky_brightness": 21.5},
+            "A": {
+                "exposure_time": 90.0,
+                "sky_brightness": 22.0,
+                "magnitude_zero_point": 26.0,
+            },
+            "B": {
+                "exposure_time": 90.0,
+                "sky_brightness": 21.5,
+                "magnitude_zero_point": 25.8,
+            },
         }
 
         class CustomObs:
@@ -180,20 +188,13 @@ register_observatory(
 )
 
 
-def _get_observatory_name_for_band(band):
-    """Return the observatory name that owns *band*, searching the registry.
-
-    :param band: imaging band name
-    :type band: str
-    :raises ValueError: if no registered observatory claims the band
-    """
+def _find_observatory(band):
+    """Return ``(obs_name, info)`` for the observatory owning *band*, or
+    ``(None, None)`` if *band* is not registered."""
     for obs_name, info in _OBSERVATORY_REGISTRY.items():
         if band in info["bands"]:
-            return obs_name
-    raise ValueError(
-        f"Band '{band}' is not recognised by any registered observatory. "
-        f"Registered bands: { {o: i['bands'] for o, i in _OBSERVATORY_REGISTRY.items()} }"
-    )
+            return obs_name, info
+    return None, None
 
 
 def get_observatory(band):
@@ -205,14 +206,20 @@ def get_observatory(band):
     :rtype: str
     :raises ValueError: if the band does not belong to any observatory
     """
-    return _get_observatory_name_for_band(band)
+    obs_name, _ = _find_observatory(band)
+    if obs_name is None:
+        raise ValueError(
+            f"Band '{band}' is not recognised by any registered observatory. "
+            f"Registered bands: { {o: i['bands'] for o, i in _OBSERVATORY_REGISTRY.items()} }"
+        )
+    return obs_name
 
 
 def get_speclite_filtername(band):
     """Get the speclite filter name corresponding to the given band.
 
-    Supported bands are listed in the module docstring. Additional bands can
-    be registered with :func:`register_observatory`.
+    Supported bands are listed in the module docstring. Additional bands
+    can be registered with :func:`register_observatory`.
 
     :param band: imaging band name
     :type band: str
@@ -334,6 +341,15 @@ def _configure_roman_filters_if_needed(filter_name):
         configure_roman_filters()
 
 
+def _is_registered_in_sncosmo(name):
+    """Return True if *name* is present in sncosmo's bandpass registry."""
+    key = name.lower()
+    registry = sncosmo.bandpasses._BANDPASSES
+    return any(reg_name == key for reg_name, _ in registry._instances) or any(
+        reg_name == key for reg_name, _ in registry._loaders
+    )
+
+
 def get_speclite_filter(band):
     """Return the speclite response for a SLSim band or speclite filter name.
 
@@ -342,8 +358,8 @@ def get_speclite_filter(band):
     ``speclite.filters.load_filter`` or register it with
     :func:`register_observatory`.
 
-    :param band: SLSim band name (e.g. ``"i"``, ``"F062"``, ``"VIS"``) or
-        speclite filter name (e.g. ``"lsst2023-i"``).
+    :param band: SLSim band name (e.g. ``"i"``, ``"F062"``, ``"VIS"``)
+        or speclite filter name (e.g. ``"lsst2023-i"``).
     :type band: str
     :return: speclite filter response
     :rtype: speclite.filters.FilterResponse
@@ -352,9 +368,10 @@ def get_speclite_filter(band):
     if not isinstance(band, str):
         raise ValueError(f"Expected a string band name, got {type(band).__name__}.")
 
-    try:
-        filter_name = get_speclite_filtername(band)
-    except ValueError:
+    obs_name, info = _find_observatory(band)
+    if obs_name is not None and info["speclite_fmt"] is not None:
+        filter_name = info["speclite_fmt"](band) or band
+    else:
         filter_name = band
 
     _configure_roman_filters_if_needed(filter_name)
@@ -374,26 +391,31 @@ def get_speclite_filter(band):
 def get_sncosmo_bandpass(band):
     """Return the sncosmo bandpass for a SLSim band or sncosmo name.
 
-    Supported SLSim bands are resolved through the observatory registry, so
-    ``"i"``, ``"F062"`` and ``"VIS"`` map to the same filters used by the
-    image-simulation module. Physical or already registered sncosmo names such
-    as ``"bessellb"`` are passed through unchanged.
+    Supported SLSim bands are resolved through the observatory registry,
+    so ``"i"``, ``"F062"`` and ``"VIS"`` map to the same filters used by
+    the image-simulation module. Physical or already registered sncosmo
+    names such as ``"bessellb"`` are passed through unchanged.
 
-    :param band: SLSim band name or sncosmo band name.
-    :type band: str
+    :param band: SLSim band name, sncosmo band name, or
+        ``sncosmo.Bandpass``.
+    :type band: str or sncosmo.Bandpass
     :return: sncosmo bandpass
     :rtype: sncosmo.Bandpass
     :raises ValueError: if the band cannot be resolved
     """
-    try:
-        sncosmo_name = get_sncosmo_filtername(band)
-    except ValueError:
+    if isinstance(band, sncosmo.Bandpass):
+        return band
+    if not isinstance(band, str):
+        raise ValueError(f"Band '{band}' is not recognized by sncosmo.")
+
+    obs_name, info = _find_observatory(band)
+    if obs_name is not None and info["sncosmo_fmt"] is not None:
+        sncosmo_name = info["sncosmo_fmt"](band) or band
+    else:
         sncosmo_name = band
 
-    try:
+    if _is_registered_in_sncosmo(sncosmo_name):
         return sncosmo.get_bandpass(sncosmo_name)
-    except Exception:
-        pass
 
     try:
         filter_response = get_speclite_filter(band)
@@ -406,5 +428,5 @@ def get_sncosmo_bandpass(band):
         wave_unit="Angstrom",
         name=sncosmo_name,
     )
-    sncosmo.register(bandpass, name=sncosmo_name, force=True)
+    sncosmo.register(bandpass, name=sncosmo_name)
     return bandpass

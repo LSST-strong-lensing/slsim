@@ -89,6 +89,9 @@ def test_supernova_survey_band_aliases():
     peak = Supernova(peak_apparent_mag=22.0, peak_apparent_mag_band="i", **kwargs)
     npt.assert_almost_equal(peak.source_peakmag("lssti", "AB"), 22.0, decimal=3)
 
+    with pytest.raises(ValueError, match="not recognized by sncosmo"):
+        Supernova(peak_apparent_mag=22.0, peak_apparent_mag_band=None, **kwargs)
+
 
 if __name__ == "__main__":
     pytest.main()

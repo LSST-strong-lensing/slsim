@@ -46,11 +46,23 @@ def test_get_sncosmo_bandpass_resolves_survey_bands():
 def test_get_sncosmo_bandpass_passes_through_existing_bands():
     bandpass = get_sncosmo_bandpass("bessellb")
     assert bandpass.name == "bessellb"
+    assert get_sncosmo_bandpass(bandpass) is bandpass
 
 
 def test_get_sncosmo_bandpass_rejects_unknown_band():
     with pytest.raises(ValueError, match="not recognized by sncosmo"):
         get_sncosmo_bandpass("not_a_real_band")
+    with pytest.raises(ValueError, match="not recognized by sncosmo"):
+        get_sncosmo_bandpass(None)
+
+
+def test_get_sncosmo_bandpass_propagates_sncosmo_retrieval_error(monkeypatch):
+    def _fail_get_bandpass(name, *args, **kwargs):
+        raise OSError(f"Simulated retrieval failure for {name}")
+
+    monkeypatch.setattr(sncosmo, "get_bandpass", _fail_get_bandpass)
+    with pytest.raises(OSError, match="Simulated retrieval failure for lssti"):
+        get_sncosmo_bandpass("i")
 
 
 def test_get_sncosmo_bandpass_builds_from_speclite():
@@ -75,6 +87,18 @@ def test_get_speclite_filter_resolves_bands():
     assert get_speclite_filter("i").name == "lsst2023-i"
     assert get_speclite_filter("F062").name == "Roman-F062"
     assert get_speclite_filter("lsst2023-i").name == "lsst2023-i"
+
+
+def test_get_speclite_filter_default_speclite_fmt_none_and_non_string():
+    register_observatory(
+        name="DefaultFmtObs",
+        observatory_class=_TestObservatory,
+        bands=["CUSTOM_NO_SPECLITE"],
+    )
+    with pytest.raises(ValueError, match="Load the filter first"):
+        get_speclite_filter("CUSTOM_NO_SPECLITE")
+    with pytest.raises(ValueError, match="Expected a string band name"):
+        get_speclite_filter(None)
 
 
 def test_configure_roman_filters_if_needed(monkeypatch):
