@@ -3,9 +3,12 @@ from slsim.Sources.SourcePopulation.galaxies import Galaxies
 from slsim.Sources.SourcePopulation.galaxies import convert_catalog_to_source
 from slsim.Deflectors.deflector import Deflector
 from slsim.Deflectors import deflector_util
+from slsim.Util.ParamDistributions.multipole_distributions import (
+    MultiPoleDistributions,
+)
 
 
-class DeflectorsBase(Galaxies):
+class DeflectorsBase(Galaxies, MultiPoleDistributions):
     """Abstract Base Class to create a class that accesses a set of deflectors.
 
     All object that inherit from Lensed System must contain the methods
@@ -24,6 +27,7 @@ class DeflectorsBase(Galaxies):
         kwargs_mass2light=None,
         catalog_type=None,
         sis_convention=True,
+        kwargs_multipole=None,
     ):
         """
 
@@ -53,8 +57,16 @@ class DeflectorsBase(Galaxies):
          gamma_pl != 2. The non-SIS normalization solves the spherical Jeans equation
          for every deflector and is orders of magnitude slower.
         :type sis_convention: bool
+        :param kwargs_multipole: Optional multipole perturbation configuration
+         for ``mass_type="EPL"`` (see :class:`MultiPoleDistributions`).
+         Orientation angles follow SLSim's North-to-East convention relative to
+         the deflector semi-major axis. Enabling multipoles switches ``Lens``
+         from the analytical ``SIE`` solver to lenstronomy's numerical solver
+         and is ignored by axisymmetric kinematics (``spherical=True``).
+        :type kwargs_multipole: dict or None
         """
-        super().__init__(
+        Galaxies.__init__(
+            self,
             galaxy_list=deflector_table,
             cosmo=cosmo,
             sky_area=sky_area,
@@ -65,6 +77,7 @@ class DeflectorsBase(Galaxies):
             downsample_to_dc2=False,
             extended_source_kwargs=None,
         )
+        MultiPoleDistributions.__init__(self, kwargs_multipole=kwargs_multipole)
 
         self.mass_type = mass_type
         if kwargs_mass2light is None:
@@ -92,7 +105,6 @@ class DeflectorsBase(Galaxies):
         :param deflector_index: index of galaxy to pic (if provided)
         :return: dictionary of complete parameterization of a deflector
         """
-
         halo_gal = self.draw_object(
             z_max=z_max, z_min=z_min, galaxy_index=deflector_index
         )
@@ -132,6 +144,7 @@ class DeflectorsBase(Galaxies):
             if self._gamma_pl is not None:
                 kwargs_mass["gamma_pl"] = _gamma_pl(self._gamma_pl)
             kwargs_mass["sis_convention"] = self._sis_convention
+            kwargs_mass.update(self.draw_multipole_params())
         if (
             "vel_disp" not in kwargs_mass
             and "stellar_mass" in kwargs_source

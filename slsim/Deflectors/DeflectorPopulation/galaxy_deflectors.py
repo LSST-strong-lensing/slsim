@@ -30,6 +30,7 @@ class GalaxyDeflectors(DeflectorsBase):
         sis_convention=True,
         foreground_color_gradient=None,
         foreground_component_weights=(0.4, 0.6),
+        kwargs_multipole=None,
     ):
         """
         :param red_galaxy_list: list of dictionary with elliptical galaxy
@@ -72,6 +73,9 @@ class GalaxyDeflectors(DeflectorsBase):
          gamma_pl != 2. The non-SIS normalization solves the spherical Jeans equation
          for every deflector and is orders of magnitude slower.
         :type sis_convention: bool
+        :param kwargs_multipole: Optional multipole perturbation configuration
+         for ``mass_type="EPL"`` (see :class:`DeflectorsBase`).
+        :type kwargs_multipole: dict or None
         """
         if foreground_color_gradient is not None:
             if light_type not in ("single_sersic", "double_sersic"):
@@ -125,4 +129,5 @@ class GalaxyDeflectors(DeflectorsBase):
             mass_type=mass_type,
             light_type=light_type,
             sis_convention=sis_convention,
+            kwargs_multipole=kwargs_multipole,
         )

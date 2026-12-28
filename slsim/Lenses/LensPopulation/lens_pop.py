@@ -85,7 +85,9 @@ class LensPop(LensedPopulationBase):
                 source_redshift=_source.redshift, deflector_redshift=_deflector.redshift
             )
             if test_area is None:
-                theta_e_infinity = _deflector.theta_e_infinity(cosmo=self.cosmo)
+                theta_e_infinity = _deflector.theta_e_infinity(
+                    cosmo=self.cosmo, use_jax=self._use_jax
+                )
                 test_area_ = area_theta_e_infinity(theta_e_infinity=theta_e_infinity)
             else:
                 test_area_ = test_area
@@ -237,7 +239,9 @@ class LensPop(LensedPopulationBase):
         ):
             _deflector = self._lens_galaxies.draw_deflector()
             _deflector.update_center(area=0.01)
-            theta_e_infinity = _deflector.theta_e_infinity(cosmo=self.cosmo)
+            theta_e_infinity = _deflector.theta_e_infinity(
+                cosmo=self.cosmo, use_jax=self._use_jax
+            )
             test_area = area_theta_e_infinity(theta_e_infinity=theta_e_infinity)
             num_sources_tested = self.get_num_sources_tested(
                 testarea=test_area * speed_factor

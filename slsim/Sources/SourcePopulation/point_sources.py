@@ -71,6 +71,8 @@ class PointSources(SourcePopBase):
         point_source = self.draw_object(
             z_max=z_max, z_min=z_min, galaxy_index=object_index
         )
+        if point_source is None:
+            return None
 
         # per-object catalog values override the joint/population-level defaults
         # on key collision, rather than raising (as a direct double-** unpack would)
